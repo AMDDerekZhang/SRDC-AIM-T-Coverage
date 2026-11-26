@@ -18,7 +18,7 @@ expected_counts={
     'resultCount':len(source_results),
     'definitionVersionCount':len(source_definitions),
     'caseCount':len({r['id'] for r in source_definitions}),
-    'planCount':len({r['planId'] for r in source_results if r.get('planId') not in (None,'')}),
+    'planCount':len({(r.get('spaceId',9),r['planId']) for r in source_results if r.get('planId') not in (None,'')}),
     'namedProjectCount':len({r['project'] for r in source_results if r.get('project') and r['project']!='Unspecified'}),
     'unspecifiedProjectRecords':sum(not r.get('project') or r['project']=='Unspecified' for r in source_results),
 }
@@ -62,7 +62,7 @@ metadata=json.loads(re.search(r'<script id="aimt-refresh-metadata-9" type="appli
 for key,value in expected_counts.items():
     assert metadata[key]==value,(key,metadata[key],value)
 assert metadata['statuses']==expected_statuses
-assert metadata['spaceId']==9 and metadata['schemaVersion']==1
+assert metadata['spaceIds']==sorted({row.get('spaceId',9) for row in source_results}|{space_id for row in source_definitions for space_id in (row.get('spaceIds') or [9])}) and metadata['schemaVersion']==2
 if metadata.get('refreshedAt'):
     timestamp=datetime.datetime.fromisoformat(metadata['refreshedAt'].replace('Z','+00:00'))
     assert timestamp.tzinfo is not None
@@ -76,7 +76,11 @@ context=json.loads(re.search(r'("The embedded snapshot(?:[^"\\]|\\.)*")',fragmen
 assert 'contains '+str(expected_counts['resultCount'])+' result records plus '+str(expected_counts['definitionVersionCount'])+' case-definition version rows' in context
 assert (metadata.get('refreshedAt') or expected_date.isoformat()) in context
 assert "document.getElementById('aimt-view-9')" in page
-assert 'data-view-target="results"' in page and 'data-view-target="definitions"' in page
+assert parsed.elements['aimt-view-9']['tag']=='select'
+assert '<option value="results"' in page and '<option value="definitions"' in page
+assert '<aside' not in page and 'class="sidebar' not in page and 'data-nav=' not in page
+assert page.index('<header class="topbar">')<page.index('<main class="dashboard-main">')
+assert re.search(r'<header class="topbar">[\s\S]*?class="brand"[\s\S]*?id="aimt-refresh-button"[\s\S]*?</header>',page)
 for name in expected_statuses:
     assert 'data-outcome-filter="'+name+'"' in page
 window_ids=['aimt-ai-window','aimt-ai-window-title','aimt-ai-window-body','aimt-ai-minimize','aimt-ai-close','aimt-ai-launcher']

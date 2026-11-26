@@ -20,7 +20,7 @@ counts={
     'resultCount':len(results),
     'definitionVersionCount':len(definitions),
     'caseCount':len({row['id'] for row in definitions}),
-    'planCount':len({row['planId'] for row in results if row.get('planId') not in (None,'')}),
+    'planCount':len({(row.get('spaceId',9),row['planId']) for row in results if row.get('planId') not in (None,'')}),
     'namedProjectCount':len(projects),
     'unspecifiedProjectRecords':sum(not row.get('project') or row['project']=='Unspecified' for row in results),
 }
@@ -39,7 +39,8 @@ if refreshed_at:
     snapshot_date=timestamp.astimezone(datetime.timezone(datetime.timedelta(hours=8))).date()
 else:
     snapshot_date=datetime.date.fromisoformat(metadata.get('snapshotDate') or '2026-11-25')
-public_metadata={'schemaVersion':1,'spaceId':9,'refreshedAt':refreshed_at,'snapshotDate':snapshot_date.isoformat(),**counts,'statuses':dict(status),'queries':metadata.get('queries',[])}
+space_ids=metadata.get('spaceIds') or ([metadata['spaceId']] if metadata.get('spaceId') else sorted({row.get('spaceId',9) for row in results}|{space_id for row in definitions for space_id in (row.get('spaceIds') or [9])}))
+public_metadata={'schemaVersion':2,'spaceIds':space_ids,'spaces':metadata.get('spaces',[]),'refreshedAt':refreshed_at,'snapshotDate':snapshot_date.isoformat(),**counts,'statuses':dict(status),'queries':metadata.get('queries',[])}
 outcomes=[]
 known_statuses=['Passed','Failed','Blocked','Defect','Cancelled','NotApplicable','Pending','Not Started']
 status_order=[name for name in known_statuses if status[name]]+sorted(set(status)-set(known_statuses))

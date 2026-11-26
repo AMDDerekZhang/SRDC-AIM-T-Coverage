@@ -45,6 +45,8 @@ class FixtureClient:
 
     def call_tool(self, tool, args):
         self.calls.append((tool, copy.deepcopy(args)))
+        if args.get("spaceId") == 203:
+            return payload([], bases=0) if tool == "search_test_cases" else payload([])
         filt = args["filter"]
         if filt.get("testCaseType") == "AUTOMATED" or filt.get("type") == "AUTOMATED":
             return payload([], bases=0) if tool == "search_test_cases" else payload([])
@@ -277,12 +279,12 @@ class SnapshotTests(unittest.TestCase):
         self.assertEqual(shared["peak"], 4)
         self.assertEqual(len(shared["clients"]), 4)
         self.assertTrue(all(worker.initialized and worker.assert_initialized for worker in shared["clients"]))
-        self.assertEqual(sum(len(worker.calls) for worker in shared["clients"]), 8)
+        self.assertEqual(sum(len(worker.calls) for worker in shared["clients"]), 16)
         self.assertEqual(updates, sorted(updates))
         self.assertEqual(updates[-1], 80)
         self.assertEqual(len(results), 3)
         self.assertEqual(len(definitions), 3)
-        self.assertEqual(len(metadata["queries"]), 8)
+        self.assertEqual(len(metadata["queries"]), 16)
 
     def test_parallel_failure_aborts_whole_snapshot(self):
         class BrokenWorker(FixtureClient):
@@ -295,11 +297,11 @@ class SnapshotTests(unittest.TestCase):
         with self.assertRaisesRegex(atm.RefreshError, "ATM request failed"):
             atm.fetch_snapshot(ForkingClient())
 
-    def test_eight_full_space_queries_tag_union_historical_status_and_counts(self):
+    def test_both_spaces_queries_tag_union_historical_status_and_counts(self):
         client = FixtureClient()
         results, definitions, metadata = atm.fetch_snapshot(client)
         self.assertTrue(client.initialized)
-        self.assertEqual(len(client.calls), 8)
+        self.assertEqual(len(client.calls), 16)
         self.assertEqual({row["id"] for row in results}, {1, 3, 4})
         self.assertEqual({(row["id"], row["v"]) for row in definitions}, {(42, 0), (42, 1), (43, 0)})
         self.assertEqual(metadata["statuses"], {"Cancelled": 2, "Source": 1})
@@ -310,14 +312,35 @@ class SnapshotTests(unittest.TestCase):
         self.assertEqual(metadata["unspecifiedProjectRecords"], 1)
         self.assertTrue(metadata["refreshedAt"].endswith("+08:00"))
         for tool, args in client.calls:
-            self.assertEqual(args["spaceId"], 9)
+            self.assertIn(args["spaceId"], (9, 203))
             self.assertEqual(args["pageSize"], 100)
             self.assertFalse(set(args["filter"]) & {"project", "release", "testPlanId", "dateExecuted", "dateModified"})
             if tool == "search_test_results":
                 self.assertIs(args["filter"]["includeSteps"], True)
         automated = [args for tool, args in client.calls if args["filter"].get("testCaseType") == "AUTOMATED"]
-        self.assertEqual(len(automated), 2)
+        self.assertEqual(len(automated), 4)
         self.assertTrue(all(args["filter"]["manualOnly"] is False for args in automated))
+
+    def test_two_spaces_preserve_result_origins_and_share_case_catalog(self):
+        class TwoSpaces(FixtureClient):
+            def call_tool(self, tool, args):
+                scoped = copy.deepcopy(args)
+                scoped["spaceId"] = 9
+                data = super().call_tool(tool, scoped)
+                if args["spaceId"] == 203 and tool == "search_test_results":
+                    for row in data["Entities"]:
+                        row["Id"] += 100
+                        row["SpaceId"] = 203
+                return data
+        results, definitions, metadata = atm.fetch_snapshot(TwoSpaces())
+        self.assertEqual(metadata["spaceIds"], [9, 203])
+        self.assertEqual(len(results), 6)
+        self.assertEqual(len(definitions), 3)
+        self.assertTrue(all(row["spaceIds"] == [9, 203] for row in definitions))
+        self.assertEqual({space["spaceId"]: space["resultCount"] for space in metadata["spaces"]}, {9: 3, 203: 3})
+        self.assertEqual(metadata["planCount"], 4)
+        self.assertEqual(len(metadata["queries"]), 16)
+        self.assertEqual({row["spaceId"] for row in results}, {9, 203})
 
     def test_projection_preserves_nullable_revision_configuration_and_defects(self):
         row = result(TestRevisionNumber=None, Project=" ", Release=None,

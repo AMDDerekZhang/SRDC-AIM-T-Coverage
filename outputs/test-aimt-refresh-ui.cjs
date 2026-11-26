@@ -36,7 +36,7 @@ function boot({protocol='http:',search='',fetchImpl,savedStorage={},widgetState=
   class FakeDate extends Date{constructor(...args){super(...(args.length?args:[baseTime+now]));}static now(){return baseTime+now;}}
   const elements={};
   const ids=['aimt-refresh-button','aimt-refresh-status','aimt-refresh-metadata-9','aimt-view-9','aimt-results-status-9','aimt-results-panel-9','original-plan-details','aimt-space9-explorer','aimt-ai-window','aimt-ai-window-body','aimt-ai-minimize','aimt-ai-close','aimt-ai-launcher','aimt-ai-form-9','aimt-ai-question-9'];
-  for(const kind of ['results','definitions'])for(const key of ['search','project','release','plan','status','sortKey','sortDirection','page','tool','feature'])ids.push('aimt-'+kind+'-'+key+'-9');
+  for(const kind of ['results','definitions'])for(const key of ['search','space','project','release','plan','status','sortKey','sortDirection','page','tool','feature'])ids.push('aimt-'+kind+'-'+key+'-9');
   for(const id of new Set(ids))elements[id]=new Element();
   elements['aimt-refresh-button'].textContent='Refresh';
   elements['aimt-refresh-metadata-9'].textContent=JSON.stringify({refreshedAt:'2026-11-25T16:00:00+08:00',snapshotDate:'2026-11-25'});
@@ -86,6 +86,7 @@ module.exports=(async()=>{
   }});
   assert.equal(success.fetchCalls.length,0,'Opening the dashboard must not refresh implicitly');
   success.elements['aimt-ai-minimize'].dispatchEvent(event('click'));
+  success.elements['aimt-results-space-9'].value='203';
   assert.equal(success.elements['aimt-ai-window'].getAttribute('data-window-state'),'minimized');
   success.click();success.click();await flush();
   assert.equal(posts(success).length,1,'Duplicate clicks must not start concurrent refresh jobs');
@@ -116,6 +117,7 @@ module.exports=(async()=>{
   assert.equal(restored.elements['aimt-ai-question-9'].value,privateDraft);
   assert.equal(restored.elements['aimt-view-9'].value,'definitions');
   assert.equal(restored.elements['aimt-results-project-9'].value,'GPT1_FP8');
+  assert.equal(restored.elements['aimt-results-space-9'].value,'203');
   assert.equal(restored.elements['aimt-results-status-9'].value,'Failed');
   assert.equal(restored.elements['aimt-definitions-search-9'].value,'BIOS');
   assert.equal(restored.elements['aimt-ai-window'].getAttribute('data-window-state'),'minimized');

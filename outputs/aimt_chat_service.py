@@ -87,8 +87,8 @@ def validate_payload(payload):
     if not isinstance(view, str) or view not in {"results", "definitions"}:
         raise ChatError("The table context is invalid.", 400)
     cleaned_context = {"activeView": view}
-    for kind, fields in (("results", {"search", "project", "release", "plan", "status"}),
-                         ("definitions", {"search", "status", "tool", "feature"})):
+    for kind, fields in (("results", {"search", "space", "project", "release", "plan", "status"}),
+                         ("definitions", {"search", "space", "status", "tool", "feature"})):
         filters = context.get(kind, {})
         if not isinstance(filters, dict) or set(filters) - fields - {"sortKey", "sortDirection", "page"}:
             raise ChatError("The table filters are invalid.", 400)
@@ -129,15 +129,18 @@ def load_snapshot(root, lock):
             dt.date.fromisoformat(snapshot_date)
     except (OSError, ValueError, TypeError, AttributeError):
         raise ChatError("The coverage snapshot is unavailable. Refresh ATM data and try again.") from None
-    return results, definitions, {"spaceId": 9, "snapshotDate": snapshot_date, "refreshedAt": timestamp}
+    results = [{**row, "spaceId": row.get("spaceId") or 9} for row in results]
+    definitions = [{**row, "spaceIds": row.get("spaceIds") or [9]} for row in definitions]
+    space_ids = metadata.get("spaceIds") or sorted({row["spaceId"] for row in results} | {space for row in definitions for space in row["spaceIds"]})
+    return results, definitions, {"spaceIds": space_ids, "spaces": metadata.get("spaces", []), "snapshotDate": snapshot_date, "refreshedAt": timestamp}
 
 
 def pack_snapshot(results, definitions, metadata):
     """Dictionary encoding keeps the complete scope in a bounded, compact prompt."""
     strings, indexes = [], {}
     result_columns = ["id", "caseId", "name", "v", "r", "status", "project", "release", "label", "planId",
-                      "planName", "instance", "configurationId", "configuration", "date", "tester", "defects"]
-    definition_columns = ["id", "name", "status", "v", "r", "released", "tool", "feature"]
+                      "planName", "instance", "configurationId", "configuration", "date", "tester", "defects", "spaceId"]
+    definition_columns = ["id", "name", "status", "v", "r", "released", "tool", "feature", "spaceIds"]
     string_columns = {"name", "status", "project", "release", "label", "planName", "instance", "configuration", "date", "tester", "tool", "feature"}
 
     def intern(value):
@@ -154,7 +157,7 @@ def pack_snapshot(results, definitions, metadata):
 
     packed_results, packed_definitions = rows(results, result_columns), rows(definitions, definition_columns)
     groups = {}
-    for field in ("project", "release", "planId"):
+    for field in ("spaceId", "project", "release", "planId"):
         grouped = collections.defaultdict(list)
         for row in results:
             grouped[row.get(field)].append(row)
@@ -165,17 +168,17 @@ def pack_snapshot(results, definitions, metadata):
     for row in results:
         match = re.search(r"(?:^| · )WLAN: (.*?)(?= · [A-Za-z][A-Za-z ]*: |$)", str(row.get("configuration") or ""))
         wlan = match.group(1) if match else "Unspecified"
-        cohorts[(row.get("project") or "Unspecified", row.get("release") or "Unspecified", wlan)].append(row)
-    hardware_groups = [{"project": key[0], "release": key[1], "wlan": key[2], "resultCount": len(items),
+        cohorts[(row.get("spaceId") or 9, row.get("project") or "Unspecified", row.get("release") or "Unspecified", wlan)].append(row)
+    hardware_groups = [{"spaceId": key[0], "project": key[1], "release": key[2], "wlan": key[3], "resultCount": len(items),
                         "caseCount": len({row.get("caseId") for row in items}),
                         "statuses": dict(collections.Counter(row.get("status", "Unknown") for row in items)),
                         "sampleResultIds": [row["id"] for row in items[:8]]}
                        for key, items in sorted(cohorts.items())]
-    return {**metadata, "scope": "All AIM-T related projects, releases and dates in ATM Space 9",
+    return {**metadata, "scope": "All AIM-T related projects, releases and dates in ATM Spaces 9 and 203",
             "counts": {"resultCount": len(results), "definitionVersionCount": len(definitions),
                        "caseCount": len({row["id"] for row in definitions}),
                        "resultCaseCount": len({row.get("caseId") for row in results}),
-                       "planCount": len({row.get("planId") for row in results if row.get("planId") is not None}),
+                       "planCount": len({(row.get("spaceId") or 9, row.get("planId")) for row in results if row.get("planId") is not None}),
                        "statuses": dict(collections.Counter(row.get("status", "Unknown") for row in results))},
             "aggregateGroups": groups, "projectReleaseWlanGroups": hardware_groups, "strings": strings,
             "stringColumns": sorted(string_columns), "listOfStringIndexesColumns": ["defects"],
@@ -184,12 +187,13 @@ def pack_snapshot(results, definitions, metadata):
 
 
 def build_prompt(question, history, context, snapshot):
-    instructions = """You are the ATM Space 9 coverage assistant embedded in the user's dashboard.
+    instructions = """You are the ATM coverage assistant for Spaces 9 and 203 embedded in the user's dashboard.
 Answer the CURRENT QUESTION using only the supplied snapshot and relevant conversation context.
 Return the required JSON object: answer is plain text with concise paragraphs/bullets; sources is a short list of {type: result|case|plan, id: integer}. Cite actual result/case/plan IDs in the answer where useful. Never invent IDs, links, counts, tests, dates or outcomes.
 Also return resultIds with EVERY matching execution-result ID for the current question, up to 200 records. This drives a chart and test-case/result table beneath your answer. Return literal result IDs from the results array, not case IDs, plan IDs or dictionary indexes. Include Passed and Failed and other matching outcomes unless the question explicitly restricts status. Citation sources may be representative; resultIds must include all matching records when there are 200 or fewer. If more than 200 match, return up to 200 relevant records and set moreResults true; otherwise false. For answers without relevant execution results, return resultIds [] and moreResults false. Do not put a Markdown table in answer; the application builds the chart and table from real ATM records.
 The COMPLETE snapshot is dictionary encoded. Row arrays follow resultColumns/definitionColumns. Values in stringColumns are indexes into strings; defects is a list of string indexes. Other numbers are literal IDs/versions. Aggregate counts are authoritative, including projectReleaseWlanGroups. sampleResultIds are examples, not necessarily every record in that group. Do not confuse dictionary indexes with IDs.
-Scope defaults to ALL supplied Space 9 data. The table's current filters are context only; apply them only if the user explicitly asks about the filtered/current table. User-specified scope takes precedence.
+Scope defaults to ALL supplied data across Spaces 9 and 203. The table's current filters are context only; apply them only if the user explicitly asks about the filtered/current table. User-specified scope takes precedence.
+The snapshot covers both Space 9 and Space 203. Default to both spaces unless the question explicitly limits the space. Every result has spaceId; shared case definitions have spaceIds membership arrays and are deduplicated globally. Do not double-count shared cases. Preserve each result's originating space in comparisons and citations. A request for Space 203 must never be answered with Space 9 result records. Overall plan counts distinguish originating spaces.
 Use actual project/release/label/configuration values. Do not blindly equate Medusa and MDS: establish any abbreviation from the actual names/evidence. A PI label with leading zeros can refer to the same numeric PI (PI085 and PI0085 mean numeric85); PI0080 is numeric80 and must not match85. Preserve suffix distinctions when the user specifies one.
 For hardware questions such as RZ616, inspect configuration WLAN/module details, not just a case name. A definition proves a case exists, not that a device/release was tested. Executed Passed/Failed/Blocked/Defect records and their outcomes must be described accurately; Cancelled, Pending, Not Started, NotApplicable are not proof of successful test execution. Do not call an aggregate pass fraction a release quality/pass rate.
 Clearly distinguish 'matching execution evidence found', 'case definition exists', and 'no matching evidence in this snapshot'. Absence in this AIM-T snapshot is not proof that the wider ATM system has never tested something. This is a saved snapshot, not a fresh/live ATM query. Give its timestamp when freshness matters and suggest Refresh for newer data.
@@ -253,6 +257,10 @@ def run_codex(prompt, runner=subprocess.run, executable_finder=find_codex):
             "resultIds": result.get("resultIds", []), "moreResults": result.get("moreResults") is True}
 
 
+def plan_url(row):
+    return "https://atm/atm/#/Spaces/%s/CoverageMapTestPlan/browse/(list:folder//detail:testPlan%%7C%s%%7CManual)" % (row.get("spaceId") or 9, row["planId"])
+
+
 def validated_sources(proposed, results, definitions):
     by_result = {row["id"]: row for row in results}
     by_case = {row["id"]: row for row in definitions}
@@ -268,16 +276,16 @@ def validated_sources(proposed, results, definitions):
             continue
         if kind == "result" and record_id in by_result:
             row = by_result[record_id]
-            label = "Result %s · %s · %s · %s" % (record_id, row.get("project") or "Unspecified", row.get("release") or "Unspecified", row.get("status") or "Unknown")
+            label = "Result %s · Space %s · %s · %s · %s" % (record_id, row.get("spaceId") or 9, row.get("project") or "Unspecified", row.get("release") or "Unspecified", row.get("status") or "Unknown")
             if isinstance(row.get("planId"), int):
-                url = "https://atm/atm/#/Spaces/9/CoverageMapTestPlan/browse/(list:folder//detail:testPlan%%7C%s%%7CManual)" % row["planId"]
+                url = plan_url(row)
             else:
                 url = "https://atm/atm/#/TestCases/%s" % row["caseId"]
         elif kind == "case" and record_id in by_case:
             label, url = "Case %s · %s" % (record_id, by_case[record_id].get("name", "")), "https://atm/atm/#/TestCases/%s" % record_id
         elif kind == "plan" and record_id in by_plan:
-            label = "Plan %s · %s" % (record_id, by_plan[record_id].get("planName", ""))
-            url = "https://atm/atm/#/Spaces/9/CoverageMapTestPlan/browse/(list:folder//detail:testPlan%%7C%s%%7CManual)" % record_id
+            label = "Plan %s · Space %s · %s" % (record_id, by_plan[record_id].get("spaceId") or 9, by_plan[record_id].get("planName", ""))
+            url = plan_url(by_plan[record_id])
         else:
             continue
         sources.append({"type": kind, "id": record_id, "label": label, "url": url})
@@ -293,16 +301,17 @@ def result_details(result_ids, results):
         raise ChatError("The AI service returned invalid result references. Please retry.")
     by_id = {row["id"]: row for row in results}
     selected, seen = [], set()
-    fields = ("id", "caseId", "name", "status", "project", "release", "configuration", "date", "defects")
+    fields = ("id", "caseId", "name", "status", "project", "release", "configuration", "date", "defects", "spaceId")
     for record_id in result_ids:
         if isinstance(record_id, bool) or not isinstance(record_id, int) or record_id in seen or record_id not in by_id:
             continue
         row = by_id[record_id]
         detail = {field: row.get(field) for field in fields}
+        detail["spaceId"] = row.get("spaceId") or 9
         revision = row.get("r")
         detail["caseUrl"] = "https://atm/atm/#/TestCases/%s?V=%s%s" % (
             row["caseId"], row.get("v", 0), "" if revision is None else "&R=%s" % revision)
-        detail["resultUrl"] = ("https://atm/atm/#/Spaces/9/CoverageMapTestPlan/browse/(list:folder//detail:testPlan%%7C%s%%7CManual)" % row["planId"]
+        detail["resultUrl"] = (plan_url(row)
                                if isinstance(row.get("planId"), int) else detail["caseUrl"])
         selected.append(detail)
         seen.add(record_id)
@@ -339,7 +348,7 @@ class ChatService:
                     "resultSummary": {"recordCount": len(selected), "caseCount": len({row["caseId"] for row in selected}),
                                       "statuses": dict(collections.Counter(row.get("status") or "Unknown" for row in selected))},
                     "moreResults": response.get("moreResults") is True or len(result_ids) > MAX_RESULT_ROWS,
-                    "snapshotDate": metadata["snapshotDate"], "refreshedAt": metadata["refreshedAt"], "provider": "Codex"}
+                    "spaceIds": metadata["spaceIds"], "snapshotDate": metadata["snapshotDate"], "refreshedAt": metadata["refreshedAt"], "provider": "Codex"}
         except ChatError:
             raise
         except Exception:

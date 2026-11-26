@@ -26,7 +26,7 @@ else:
     snapshot_date=metadata.get('snapshotDate') or '2026-11-25'
     datetime.date.fromisoformat(snapshot_date)
     date_context='is dated '+snapshot_date+'; its precise refresh time is unavailable'
-snapshot_context='The embedded snapshot '+date_context+' and contains '+str(result_count)+' result records plus '+str(definition_count)+' case-definition version rows. It is context, not proof of fresh coverage.'
+snapshot_context='The embedded snapshot '+date_context+' and contains '+str(result_count)+' result records plus '+str(definition_count)+' case-definition version rows across ATM Spaces '+', '.join(map(str,metadata.get('spaceIds') or [9]))+'. It is context, not proof of fresh coverage.'
 encoded_context=json.dumps(snapshot_context,ensure_ascii=False).replace('<','\\u003c')
 template=(root/'aimt-space9-ai-explorer.template.html').read_text(encoding='utf-8')
 assert template.count('__SNAPSHOT_CONTEXT__')==1

@@ -44,6 +44,7 @@ PROMOTED_FILES = (RESULTS_FILE, CASES_FILE, METADATA_FILE,
 ALLOWED_TOOLS = frozenset(("search_test_results", "search_test_cases"))
 RELATED = re.compile(r"(?:^|[^a-z])aim[- _]?t(?=$|[^a-z])", re.I)
 PAGE_SIZE = 100
+SPACE_IDS = (9, 203)
 
 
 class RefreshError(Exception):
@@ -309,7 +310,7 @@ def paged_search(client, tool, arguments, progress=lambda *_: None, page_size=PA
     raise RefreshError("ATM pagination was incomplete after retries. The previous snapshot is retained.", 409)
 
 
-def query_specs():
+def query_specs(space_id=9):
     specs = []
     for automated in (False, True):
         for tagged in (False, True):
@@ -320,7 +321,7 @@ def query_specs():
                 filt.update(testCaseType="AUTOMATED", manualOnly=False)
             if not tagged:
                 filt["testCaseName"] = "AIM"
-            args = {"spaceId": 9, "timezone": "+0800", "filter": filt}
+            args = {"spaceId": space_id, "timezone": "+0800", "filter": filt}
             if tagged:
                 args["andTcTags"] = ["AIM-T"]
             specs.append(("results-%s-%s" % ("automated" if automated else "manual", "tag" if tagged else "name"),
@@ -331,7 +332,7 @@ def query_specs():
             filt["tag" if tagged else "name"] = "AIM-T^^" if tagged else "AIM"
             if automated:
                 filt.update(type="AUTOMATED", getManual=False)
-            args = {"spaceId": 9, "timezone": "+0800", "includeTags": True, "filter": filt}
+            args = {"spaceId": space_id, "timezone": "+0800", "includeTags": True, "filter": filt}
             specs.append(("cases-%s-%s" % ("automated" if automated else "manual", "tag" if tagged else "name"),
                           "search_test_cases", args, tagged))
     return specs
@@ -479,12 +480,14 @@ def search_queries(client, specs, progress, max_workers=4):
     return values
 
 
-def fetch_snapshot(client, progress=lambda *_: None):
+def fetch_snapshot(client, progress=lambda *_: None, space_ids=SPACE_IDS):
     results, definitions, diagnostics = {}, {}, {}
-    specs = query_specs()
+    specs = [("space-%s/%s" % (space_id, label), tool, args, tagged)
+             for space_id in space_ids for label, tool, args, tagged in query_specs(space_id)]
     query_results = search_queries(client, specs, progress)
     # Merge in a fixed order, independent of request completion order.
     for (label, tool, args, tagged), (rows, diagnostic) in zip(specs, query_results):
+        space_id = args["spaceId"]
         selected = 0
         for row in rows:
             name = text(row.get("Name" if tool == "search_test_cases" else "TestCaseName"))
@@ -492,20 +495,35 @@ def fetch_snapshot(client, progress=lambda *_: None):
                 selected += 1
                 if tool == "search_test_results":
                     projected = project_result(row)
+                    if row.get("SpaceId") not in (None, 0, space_id):
+                        raise RefreshError("ATM returned a result from an unexpected space. The previous snapshot is retained.")
+                    projected["spaceId"] = space_id
+                    if projected["id"] in results and results[projected["id"]]["spaceId"] != space_id:
+                        raise RefreshError("ATM returned an ambiguous result ID across spaces. The previous snapshot is retained.")
                     results[projected["id"]] = projected
                 else:
                     projected = project_case(row)
-                    definitions[(projected["id"], projected["v"])] = projected
+                    key = (projected["id"], projected["v"])
+                    projected["spaceIds"] = sorted(set(definitions.get(key, {}).get("spaceIds", [])) | {space_id})
+                    definitions[key] = projected
         diagnostic["selectedCount"] = selected
         diagnostics[label] = diagnostic
     if not results or not definitions:
         raise RefreshError("ATM returned an empty AIM-T dataset. The previous snapshot is retained; check ATM access.", 409)
     result_rows = sorted(results.values(), key=lambda row: row["id"], reverse=True)
     definition_rows = sorted(definitions.values(), key=lambda row: (row["id"], row["v"]), reverse=True)
-    metadata = {"schemaVersion": 1, "refreshedAt": dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).isoformat(timespec="seconds"),
-                "spaceId": 9, "resultCount": len(result_rows), "definitionVersionCount": len(definition_rows),
+    spaces = []
+    for space_id in space_ids:
+        scoped_results = [row for row in result_rows if row["spaceId"] == space_id]
+        scoped_cases = [row for row in definition_rows if space_id in row["spaceIds"]]
+        spaces.append({"spaceId": space_id, "resultCount": len(scoped_results),
+                       "definitionVersionCount": len(scoped_cases), "caseCount": len({row["id"] for row in scoped_cases}),
+                       "planCount": len({row["planId"] for row in scoped_results if row["planId"] is not None}),
+                       "statuses": dict(collections.Counter(row["status"] for row in scoped_results))})
+    metadata = {"schemaVersion": 2, "refreshedAt": dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).isoformat(timespec="seconds"),
+                "spaceIds": list(space_ids), "spaces": spaces, "resultCount": len(result_rows), "definitionVersionCount": len(definition_rows),
                 "caseCount": len({row["id"] for row in definition_rows}),
-                "planCount": len({row["planId"] for row in result_rows if row["planId"] is not None}),
+                "planCount": len({(row["spaceId"], row["planId"]) for row in result_rows if row["planId"] is not None}),
                 "namedProjectCount": len({row["project"] for row in result_rows if row["project"] != "Unspecified"}),
                 "unspecifiedProjectRecords": sum(row["project"] == "Unspecified" for row in result_rows),
                 "statuses": dict(collections.Counter(row["status"] for row in result_rows)), "queries": diagnostics}
@@ -560,6 +578,10 @@ def atomic_promote(stage, output_dir, snapshot_lock):
 
 def refresh_snapshot(output_dir, client, snapshot_lock, progress=lambda *_: None, builder=build_stage):
     results, definitions, metadata = fetch_snapshot(client, progress)
+    return save_snapshot(output_dir, results, definitions, metadata, snapshot_lock, progress, builder)
+
+
+def save_snapshot(output_dir, results, definitions, metadata, snapshot_lock, progress=lambda *_: None, builder=build_stage):
     progress("Building the refreshed dashboard", 85)
     # tempfile owns this explicitly scoped directory; no recursive cleanup of caller paths.
     with tempfile.TemporaryDirectory(prefix=".aimt-refresh-", dir=output_dir) as temporary:
@@ -580,7 +602,7 @@ def refresh_snapshot(output_dir, client, snapshot_lock, progress=lambda *_: None
 
 
 def counts_from_metadata(metadata):
-    keys = ("resultCount", "definitionVersionCount", "caseCount", "planCount", "namedProjectCount", "unspecifiedProjectRecords", "statuses")
+    keys = ("resultCount", "definitionVersionCount", "caseCount", "planCount", "namedProjectCount", "unspecifiedProjectRecords", "statuses", "spaceIds", "spaces")
     return {key: metadata[key] for key in keys if key in metadata}
 
 

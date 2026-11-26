@@ -126,7 +126,7 @@ module.exports=(async()=>{
   checks.push('actual Ask Me form routes into the inline transcript','same-origin authenticated-service request headers','verbatim question and current filters','safe plaintext answers and labels','safe evidence URLs only','source and snapshot metadata','no ChatGPT handoff or draft persistence');
 
   const caseRows=Array.from({length:8},(_,index)=>({id:100+index,caseId:200+index,name:index===0?html:'AIM-T case '+index,status:index<6?'Passed':'Failed',project:'Medusa1_FP10',release:'PI0085_Mono',configuration:'WLAN: MediaTek RZ616',defects:index<6?[]:['SWDEV-602589'],caseUrl:index===0?'javascript:alert(1)':'https://atm/atm/#/TestCases/'+(200+index),resultUrl:'https://atm/atm/#/Spaces/9/CoverageMapTestPlan/browse/(list:folder//detail:testPlan%7C309624%7CManual)'}));
-  caseRows[1].name='AIM-T, "quoted"\ncase';caseRows[2].name='=HYPERLINK("https://example.com","x")';caseRows[7].project='OtherProject';
+  caseRows[1].name='AIM-T, "quoted"\ncase';caseRows[2].name='=HYPERLINK("https://example.com","x")';caseRows[7].project='OtherProject';caseRows[7].spaceId=203;
   const evidence=boot({fetchImpl:async()=>response({answer:'Eight matching executions.',caseResults:caseRows,moreResults:false,sources:[],snapshotDate:'2026-11-26'})});
   await evidence.submit();
   const tables=descendants(evidence.transcript).filter(item=>item.tagName==='TABLE');
@@ -141,12 +141,13 @@ module.exports=(async()=>{
   assert.equal(descendants(evidence.transcript).filter(item=>item.tagName==='IMG').length,0);
   assert(!descendants(evidence.transcript).filter(item=>item.tagName==='A').some(link=>String(link.href).startsWith('javascript:')));
   checks.push('eight-case result table and outcome chart','status counts agree with rendered rows','real configuration and defect evidence','safe result-row text and links');
-  assert.deepEqual(descendants(tables[0]).filter(item=>item.tagName==='TH').map(item=>item.textContent),['Test case','Project','RZ616','Result']);
+  assert.deepEqual(descendants(tables[0]).filter(item=>item.tagName==='TH').map(item=>item.textContent),['Test case','Project','Space','RZ616','Result']);
   const resultRows=descendants(tables[0]).filter(item=>item.tagName==='TBODY')[0].children;
-  assert(resultRows.every(row=>row.children[2].textContent==='Yes'));
+  assert(resultRows.every(row=>row.children[3].textContent==='Yes'));
   assert.deepEqual(resultRows.map(row=>row.children[1].textContent),caseRows.map(row=>row.project));
+  assert.deepEqual(resultRows.map(row=>row.children[2].textContent),caseRows.map(row=>String(row.spaceId||9)));
   byClass(evidence.transcript,'aimt-chat-export')[0].click();
-  assert.equal(evidence.downloads.length,1);assert.equal(evidence.downloads[0].filename,'atm-space9-RZ616-results-2026-11-26.csv');
+  assert.equal(evidence.downloads.length,1);assert.equal(evidence.downloads[0].filename,'atm-coverage-RZ616-results-2026-11-26.csv');
   assert.equal(evidence.blobs[0].options.type,'text/csv;charset=utf-8');
   const csv=evidence.blobs[0].parts.join('');assert(csv.startsWith('\uFEFF'));
   const exported=parseCsv(csv);assert.equal(exported.length,9);assert(exported.slice(1).every(row=>row.length===exported[0].length));
@@ -156,11 +157,12 @@ module.exports=(async()=>{
   assert.equal(exported[2][1],caseRows[1].name);assert.equal(exported[3][1],"'"+caseRows[2].name);
   assert(exported[0].includes('Case URL'));assert(exported[0].includes('Result URL'));
   assert.equal(exported[0].filter(value=>value==='Project').length,1);assert.deepEqual(exported.slice(1).map(row=>row[exported[0].indexOf('Project')]),caseRows.map(row=>row.project));
+  assert.deepEqual(exported.slice(1).map(row=>row[exported[0].indexOf('Space')]),caseRows.map(row=>String(row.spaceId||9)));
   await evidence.advance(1000);assert.deepEqual(evidence.revoked,['blob:atm-results']);
   const mixedRows=[caseRows[0],{...caseRows[1],configuration:'WLAN: MediaTek RZ717'},{...caseRows[2],project:null,configuration:'Board: no WLAN metadata'}];
   const mixed=boot({fetchImpl:async()=>response({answer:'Mixed hardware.',caseResults:mixedRows,sources:[]})});await mixed.submit();
   const mixedBody=descendants(mixed.transcript).find(item=>item.tagName==='TBODY');
-  assert.deepEqual(mixedBody.children.map(row=>row.children[2].textContent),['Yes','No','Unknown']);
+  assert.deepEqual(mixedBody.children.map(row=>row.children[3].textContent),['Yes','No','Unknown']);
   assert.equal(mixedBody.children[2].children[1].textContent,'Unspecified');
   const followup=boot({fetchImpl:async()=>response({answer:'Matching rows.',caseResults:caseRows,sources:[]})});await followup.submit();followup.elements['aimt-ai-question-9'].value='Show the failed cases';await followup.submit();
   assert.equal(descendants(followup.transcript).filter(item=>item.tagName==='TH'&&item.textContent==='RZ616').length,2);

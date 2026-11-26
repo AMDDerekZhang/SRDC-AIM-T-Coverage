@@ -137,6 +137,20 @@ class SnapshotTests(unittest.TestCase):
         with self.assertRaises(chat.ChatError):
             chat.result_details("all records", self.rows)
 
+    def test_space_203_answer_rows_and_citations_keep_their_origin(self):
+        self.rows[0]["spaceId"] = 9
+        self.rows[1]["spaceId"] = 203
+        self.rows[1]["planId"] = 20377
+        (self.root / chat.RESULTS_FILE).write_text(json.dumps(self.rows))
+        service = chat.ChatService(self.root, self.lock, answerer=lambda prompt: {
+            "answer": "One matching result in Space 203.", "resultIds": [103], "moreResults": False,
+            "sources": [{"type": "result", "id": 103}, {"type": "plan", "id": 20377}]})
+        response = service.ask({"question": "Show Space 203 results", "filters": {"results": {"space": "203"}}})
+        self.assertEqual(response["caseResults"][0]["spaceId"], 203)
+        self.assertIn("/Spaces/203/", response["caseResults"][0]["resultUrl"])
+        self.assertTrue(all("/Spaces/203/" in source["url"] for source in response["sources"]))
+        self.assertEqual(response["spaceIds"], [9, 203])
+
     def test_single_concurrent_answer_and_lock_recovers(self):
         started, finish = threading.Event(), threading.Event()
         def answerer(_):

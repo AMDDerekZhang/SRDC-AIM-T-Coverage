@@ -6,7 +6,7 @@ const sourceResults=JSON.parse(fs.readFileSync(path.join(__dirname,'aimt-space9-
 const sourceDefinitions=JSON.parse(fs.readFileSync(path.join(__dirname,'aimt-test-cases-filter-data.json'),'utf8'));
 const metadataPath=path.join(__dirname,'aimt-refresh-metadata.json');
 const metadata=fs.existsSync(metadataPath)?JSON.parse(fs.readFileSync(metadataPath,'utf8')):{};
-const expectedSnapshotContext='The embedded snapshot '+(metadata.refreshedAt?'was refreshed at '+metadata.refreshedAt+' (Asia/Shanghai)':'is dated '+(metadata.snapshotDate||'2026-11-25')+'; its precise refresh time is unavailable')+' and contains '+sourceResults.length+' result records plus '+sourceDefinitions.length+' case-definition version rows. It is context, not proof of fresh coverage.';
+const expectedSnapshotContext='The embedded snapshot '+(metadata.refreshedAt?'was refreshed at '+metadata.refreshedAt+' (Asia/Shanghai)':'is dated '+(metadata.snapshotDate||'2026-11-25')+'; its precise refresh time is unavailable')+' and contains '+sourceResults.length+' result records plus '+sourceDefinitions.length+' case-definition version rows across ATM Spaces '+(metadata.spaceIds||[9]).join(', ')+'. It is context, not proof of fresh coverage.';
 const fallbackResult={id:900001,caseId:800001,name:'Fixture AIM-T',v:1,r:0,status:'Failed',project:'Fixture non-MDS',release:'Fixture release',label:'Fixture label',planId:700001,planName:'Fixture plan',instance:'Fixture instance',configurationId:600001,configuration:'Board: Fixture board\nCPU: Fixture CPU\nOS: Fixture OS',date:'2026-01-01T00:00:00',tester:'Fixture',defects:[]};
 
 // Execute the complete existing source-integrity/filter/sort/state suite on the new artifact.
@@ -80,15 +80,15 @@ module.exports=(async()=>{
   configurationApp.model.update('results',{search:String(configurationFixture.id)},false);
   const renderedRow=configurationApp.elements['aimt-results-body-9'].children[0];
   assert.equal(renderedRow.children[0].className,'aimt-col-result');
-  assert.equal(renderedRow.children[5].className,'aimt-col-config');
-  const configDetails=renderedRow.children[5].children[0];
+  assert.equal(renderedRow.children[6].className,'aimt-col-config');
+  const configDetails=renderedRow.children[6].children[0];
   assert.equal(configDetails.tagName,'details');assert.equal(configDetails.className,'aimt-configuration');
   assert(textOf(configDetails.children[0]).includes(info.board));assert(textOf(configDetails.children[0]).includes(info.os));assert(!textOf(configDetails.children[0]).includes('CPU:'));
   assert.equal(configDetails.children[1].tagName,'pre');assert.equal(configDetails.children[1].textContent,configurationFixture.configuration);
   assert(textOf(configDetails).includes('Configuration '+configurationFixture.configurationId));
-  const badge=descendants(renderedRow.children[6]).find(node=>String(node.className).includes('aimt-status'));
+  const badge=descendants(renderedRow.children[7]).find(node=>String(node.className).includes('aimt-status'));
   assert(badge);assert.equal(badge.textContent,app.model.statusLabel(configurationFixture.status));assert(String(badge.className).includes('status-'+app.model.statusSlug(configurationFixture.status)));assert.equal(badge.getAttribute('aria-label'),'Status: '+app.model.statusLabel(configurationFixture.status));
-  const renderedDate=descendants(renderedRow.children[7]).find(node=>node.tagName==='time');
+  const renderedDate=descendants(renderedRow.children[8]).find(node=>node.tagName==='time');
   assert.equal(renderedDate.getAttribute('datetime'),configurationFixture.date);assert.equal(renderedDate.getAttribute('data-tooltip'),configurationFixture.date);assert.equal(renderedDate.getAttribute('aria-label'),'Executed '+configurationFixture.date);assert.equal(renderedDate.textContent,app.model.displayDate(configurationFixture.date));
   app.model.update('results',{search:''},false);
   await elements.form.dispatch('submit');
@@ -113,7 +113,7 @@ module.exports=(async()=>{
   assert.equal(payload.title,'Ask AI about ATM testing');assert(payload.title.length<=250);
   assert(payload.prompt.includes('USER REQUEST (verbatim JSON string):\n'+JSON.stringify(rawQuestion)+'\nEND USER REQUEST'));
   assert(payload.prompt.includes('https://chatgpt.com/space/page_ee54d3a045e481919c5a6071078506ae'));
-  assert(payload.prompt.includes('ATM Space 9 across all projects'));
+  assert(payload.prompt.includes('ATM Spaces 9 and 203 across all projects'));
   assert(payload.prompt.includes('no default Medusa or MDS project restriction'));
   assert(payload.prompt.includes(expectedSnapshotContext),'AI context must use the source counts and refresh metadata');
   assert(payload.prompt.includes('"project":'+JSON.stringify(selectedProject)));assert(payload.prompt.includes('"status":'+JSON.stringify(selectedStatus)));assert(payload.prompt.includes('"definitions":'));assert(payload.prompt.includes('"status":"Draft"'));

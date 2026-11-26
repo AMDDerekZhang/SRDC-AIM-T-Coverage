@@ -13,7 +13,7 @@ results=json.loads(pathlib.Path(args.results).read_text(encoding='utf-8'))
 definitions=json.loads(pathlib.Path(args.definitions).read_text(encoding='utf-8'))
 assert len({r['id'] for r in results})==len(results),'Duplicate result IDs'
 assert len({(r['id'],r.get('v',0)) for r in definitions})==len(definitions),'Duplicate case versions'
-fields=['id','caseId','name','v','r','status','project','release','label','planId','planName','instance','configurationId','configuration','date','tester','defects']
+fields=['id','caseId','name','v','r','status','project','release','label','planId','planName','instance','configurationId','configuration','date','tester','defects','spaceId']
 string_fields={'name','status','project','release','label','planName','instance','configuration','date','tester','defects'}
 strings=[]
 string_indices={}
@@ -36,7 +36,7 @@ def intern_definition(value):
         definition_indices[value]=len(definition_strings)
         definition_strings.append(value)
     return definition_indices[value]
-definition_fields=['id','name','status','v','r','released','tool','feature']
+definition_fields=['id','name','status','v','r','released','tool','feature','spaceIds']
 packed_definitions={'strings':definition_strings,'rows':[[intern_definition(row.get(key)) if index in (1,2,6,7) else row.get(key) for index,key in enumerate(definition_fields)] for row in definitions]}
 def encoded(value):
     return json.dumps(value,ensure_ascii=False,separators=(',',':')).replace('<','\\u003c')

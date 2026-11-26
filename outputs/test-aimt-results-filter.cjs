@@ -60,7 +60,7 @@ assert.equal(model.state().results.project,'','Default must include all projects
 assert.equal(app.elements['aimt-results-panel-9'].hidden,false);
 assert.equal(app.elements['aimt-definitions-panel-9'].hidden,true);
 assert.equal(app.elements['aimt-results-body-9'].children.length,sourceResults.length?Math.min(pageSize,sourceResults.length):1);
-if(sourceResults.length)assert.equal(app.elements['aimt-results-body-9'].children[0].children.length,8);
+if(sourceResults.length)assert.equal(app.elements['aimt-results-body-9'].children[0].children.length,9);
 assert.equal(app.elements['aimt-results-count-9'].textContent,`${sourceResults.length?1:0}\u2013${Math.min(pageSize,sourceResults.length)} of ${sourceResults.length} result records \u00b7 ${sourceCaseCount} distinct cases \u00b7 ${sourceProjects.size} project labels`);
 assert.equal(app.elements['aimt-results-page-9'].textContent,'Page 1 of '+pageCount);
 
@@ -68,10 +68,19 @@ const sourceIndex=new Map(sourceResults.map(row=>[row.id,row]));
 for(const row of model.results){const original=sourceIndex.get(row.id);assert(original,'Unexpected result ID '+row.id);for(const key of ['id','caseId','name','v','r','status','project','release','label','planId','planName','instance','configurationId','configuration','date','tester'])assert.equal(row[key],['project','release','status'].includes(key)?normalizedText(original[key]):original[key],key+' differs for '+row.id);assert.equal(row.defects,JSON.stringify(original.defects));}
 const definitionIndex=new Map(sourceDefinitions.map(row=>[row.id+':'+row.v,row]));
 assert.equal(definitionIndex.size,sourceDefinitions.length,'Source must retain distinct definition versions');
-for(const row of model.definitions)assert.equal(JSON.stringify(row),JSON.stringify(definitionIndex.get(row.id+':'+row.v)));
+for(const row of model.definitions){const original=definitionIndex.get(row.id+':'+row.v);assert.equal(JSON.stringify(row),JSON.stringify({...original,spaceIds:original.spaceIds||[9]}));}
 const resultBase=model.normalizePart('results',{});
 const resultQuery=patch=>model.filterAndSort('results',model.results,model.normalizePart('results',{...resultBase,...patch}));
 const sortedIds=rows=>Array.from(rows,row=>row.id).sort((a,b)=>a-b);
+const sourceSpaces=[...new Set(sourceResults.map(row=>String(row.spaceId||9)))].sort((a,b)=>Number(a)-Number(b));
+assert.deepEqual(Array.from(model.resultOptions.space),sourceSpaces);
+assert.equal(model.state().results.space,'','Both spaces are included by default');
+for(const space of sourceSpaces){
+  assert.deepEqual(sortedIds(resultQuery({space})),sortedIds(sourceResults.filter(row=>String(row.spaceId||9)===space)));
+  const matchingDefinitions=model.filterAndSort('definitions',model.definitions,model.normalizePart('definitions',{space}));
+  assert.equal(matchingDefinitions.length,sourceDefinitions.filter(row=>(row.spaceIds||[9]).map(String).includes(space)).length);
+}
+for(const row of sourceResults.filter((row,index,all)=>all.findIndex(other=>(other.spaceId||9)===(row.spaceId||9))===index))assert(model.planUrl(row).includes('/Spaces/'+(row.spaceId||9)+'/'));
 // Compare every available filter value with the raw source, including non-MDS and unspecified projects.
 for(const [key,field]of [['project','project'],['release','release'],['status','status'],['plan','planId']]){
   const expectedOptions=[...new Set(sourceResults.map(row=>normalizedText(row[field])))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
