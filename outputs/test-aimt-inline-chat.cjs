@@ -1,0 +1,239 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const vm=require('node:vm');
+
+const shell=fs.readFileSync(path.join(__dirname,'aimt-dashboard-shell.template.html'),'utf8');
+const fragment=fs.readFileSync(path.join(__dirname,'aimt-space9-ai-explorer.template.html'),'utf8');
+const shellScript=[...shell.matchAll(/<script>([\s\S]*?)<\/script>/g)].at(-1)?.[1];
+assert(shellScript,'The standalone dashboard runtime is required');
+assert(/id="aimt-ai-transcript"[^>]*role="log"/.test(shell),'The inline conversation must be a live transcript log');
+const formStart=fragment.indexOf("  const aiForm=document.getElementById('aimt-ai-form-9');");
+const formEnd=fragment.indexOf('  renderAll();',formStart);
+assert(formStart>=0&&formEnd>formStart,'The original AI form runtime must remain available');
+const formScript='(()=>{const state=globalThis.__INLINE_STATE__;'+fragment.slice(formStart,formEnd).replace('__SNAPSHOT_CONTEXT__',JSON.stringify('The snapshot is a test fixture.'))+';globalThis.__AIMT_INLINE_FORM_MODEL__={submitAiQuestion,aiPending:()=>aiPending};})();';
+new vm.Script(shellScript);
+new vm.Script(formScript);
+
+const question='Have we tested RZ616 on Medusa PI085?\nUse actual module evidence.';
+const selectedState={view:'definitions',results:{search:'RZ616',project:'Medusa',release:'PI085',plan:'297198',status:'Passed'},definitions:{search:'BIOS',status:'Draft',tool:'DashCli',feature:'KVM'}};
+function event(type,options={}){return{type,defaultPrevented:false,preventDefault(){this.defaultPrevented=true;},...options};}
+class Element{
+  constructor(tag='div'){this.tagName=tag.toUpperCase();this.children=[];this.attributes={};this.listeners={};this.dataset={};this.value='';this._text='';this.hidden=false;this.disabled=false;this.className='';this.parentElement=null;this.scrollTop=0;this.scrollHeight=500;this.classList={toggle:()=>{}};}
+  get textContent(){return this._text+this.children.map(node=>typeof node==='string'?node:node.textContent).join('');}
+  set textContent(value){this._text=String(value);this.children=[];}
+  set innerHTML(_){throw new Error('Chat content must not use innerHTML');}
+  append(...nodes){for(const node of nodes){if(node&&typeof node==='object'){if(node.parentElement){const previous=node.parentElement.children.indexOf(node);if(previous>=0)node.parentElement.children.splice(previous,1);}node.parentElement=this;}this.children.push(node);}}
+  setAttribute(key,value){this.attributes[key]=String(value);}
+  getAttribute(key){return this.attributes[key]??null;}
+  removeAttribute(key){delete this.attributes[key];}
+  addEventListener(type,handler){(this.listeners[type]??=[]).push(handler);}
+  dispatchEvent(evt){evt.target??=this;evt.currentTarget=this;for(const handler of this.listeners[evt.type]??[])handler(evt);return !evt.defaultPrevented;}
+  focus(){this.focused=true;}
+  scrollIntoView(){this.scrolled=true;}
+  click(){this.dispatchEvent(event('click'));}
+  remove(){if(this.parentElement){const index=this.parentElement.children.indexOf(this);if(index>=0)this.parentElement.children.splice(index,1);this.parentElement=null;}}
+}
+function descendants(node){return[node,...node.children.filter(item=>item&&typeof item==='object').flatMap(descendants)];}
+function byClass(node,name){return descendants(node).filter(item=>String(item.className).split(/\s+/).includes(name));}
+function response(body,{status=200,json}={}){return{ok:status>=200&&status<300,status,json:json??(async()=>body)};}
+async function flush(){for(let i=0;i<16;i++)await Promise.resolve();}
+function boot({protocol='http:',hostname='127.0.0.1',fetchImpl,withForm=true}={}){
+  const elements={};
+  const ids=['aimt-ai-window','aimt-ai-window-body','aimt-ai-minimize','aimt-ai-close','aimt-ai-launcher','aimt-ai-transcript','aimt-ai-welcome','aimt-ai-form-9','aimt-ai-question-9','aimt-ai-submit-9','aimt-ai-example-9','aimt-ai-feedback-9','aimt-ai-error-9','aimt-ai-open-page-9','aimt-ai-help-9','aimt-view-9','aimt-space9-explorer'];
+  for(const id of ids)elements[id]=new Element();
+  elements['aimt-ai-question-9'].value=question;
+  elements['aimt-ai-submit-9'].textContent='Ask Me';
+  elements['aimt-ai-welcome'].textContent='Ask about test coverage. Your answer will appear here.';
+  elements['aimt-ai-transcript'].setAttribute('role','log');
+  elements['aimt-ai-transcript'].append(elements['aimt-ai-welcome']);
+  elements['aimt-ai-window'].append(elements['aimt-ai-window-body']);
+  elements['aimt-ai-window-body'].append(elements['aimt-ai-transcript']);
+  const aiSection=new Element('section');
+  elements['aimt-space9-explorer'].append(aiSection);
+  aiSection.append(elements['aimt-ai-form-9'],elements['aimt-ai-help-9'],elements['aimt-ai-feedback-9'],elements['aimt-ai-error-9'],elements['aimt-ai-open-page-9']);
+  elements['aimt-ai-form-9'].append(elements['aimt-ai-question-9'],elements['aimt-ai-submit-9'],elements['aimt-ai-example-9']);
+  let now=0,nextTimer=1;
+  const timers=new Map();
+  const setTimeoutFake=(callback,delay=0)=>{const id=nextTimer++;timers.set(id,{callback,at:now+delay});return id;};
+  const clearTimeoutFake=id=>timers.delete(id);
+  const fetchCalls=[],handoffs=[],widgetWrites=[],storageWrites=[],assigned=[],downloads=[],blobs=[],revoked=[];
+  class BlobMock{constructor(parts,options){this.parts=parts;this.options=options;blobs.push(this);}}
+  class DownloadURL extends URL{static createObjectURL(){return 'blob:atm-results';}static revokeObjectURL(value){revoked.push(value);}}
+  const fetchMock=fetchImpl===null?undefined:async(url,options={})=>{fetchCalls.push({url,options});return(fetchImpl??(async()=>response({answer:'Evidence-backed answer.',sources:[],snapshotDate:'2026-11-26',provider:'Codex'})))(url,options,fetchCalls);};
+  const location={protocol,hostname,href:protocol==='file:'?'file:///C:/AIM-TCoverage/outputs/SRDC-AIMT-Coverage.html':'http://127.0.0.1:8779/',search:'',pathname:'/',hash:'',assign:value=>assigned.push(value)};
+  const window={location,fetch:fetchMock,setTimeout:setTimeoutFake,clearTimeout:clearTimeoutFake,matchMedia:()=>({matches:true}),openai:{sendFollowUpMessage:async payload=>{handoffs.push(payload);},setWidgetState:value=>{widgetWrites.push(value);}},sessionStorage:{getItem:()=>null,setItem:(...args)=>storageWrites.push(args),removeItem:()=>{}},addEventListener:()=>{}};
+  window.Blob=BlobMock;window.URL=DownloadURL;
+  const document={body:new Element('body'),getElementById:id=>elements[id]??null,querySelector:selector=>selector==='.aimt-ai-section'?aiSection:null,querySelectorAll:()=>[],createElement:tag=>{const element=new Element(tag);if(tag==='a')element.click=()=>downloads.push({href:element.href,filename:element.download});return element;}};
+  class AbortControllerMock{constructor(){this.signal={aborted:false};}abort(){this.signal.aborted=true;}}
+  class EventMock{constructor(type,options={}){Object.assign(this,event(type,options));}}
+  const context=vm.createContext({window,document,URL,URLSearchParams,AbortController:AbortControllerMock,Event:EventMock,console,__INLINE_STATE__:JSON.parse(JSON.stringify(selectedState)),__AIMT_INLINE_CHAT_TEST__:true});
+  if(withForm)vm.runInContext(formScript,context,{filename:'actual-inline-form-runtime.js'});
+  vm.runInContext(shellScript,context,{filename:'actual-inline-chat-runtime.js'});
+  async function advance(ms){await flush();const target=now+ms;for(let i=0;i<100;i++){const next=[...timers.entries()].filter(([,timer])=>timer.at<=target).sort((a,b)=>a[1].at-b[1].at)[0];if(!next)break;now=next[1].at;timers.delete(next[0]);next[1].callback();await flush();}now=target;await flush();}
+  const submit=()=>context.__AIMT_INLINE_FORM_MODEL__.submitAiQuestion(event('submit'));
+  return{elements,window,context,fetchCalls,handoffs,widgetWrites,storageWrites,assigned,downloads,blobs,revoked,timers,advance,submit,inline:context.__AIMT_INLINE_CHAT_MODEL__,form:context.__AIMT_INLINE_FORM_MODEL__,transcript:elements['aimt-ai-transcript']};
+}
+function parseCsv(text){
+  const rows=[];let row=[],value='',quoted=false;
+  for(let index=0;index<text.length;index++){
+    const char=text[index];if(index===0&&char==='\uFEFF')continue;
+    if(char==='"'){if(quoted&&text[index+1]==='"'){value+='"';index++;}else quoted=!quoted;}
+    else if(char===','&&!quoted){row.push(value);value='';}
+    else if(char==='\r'&&text[index+1]==='\n'&&!quoted){row.push(value);rows.push(row);row=[];value='';index++;}
+    else value+=char;
+  }
+  if(value||row.length){row.push(value);rows.push(row);}return rows;
+}
+function payload(app,index=0){return JSON.parse(app.fetchCalls[index].options.body);}
+function messages(app){return byClass(app.transcript,'aimt-chat-message');}
+function assertPrivate(app){assert.equal(app.widgetWrites.length,0);assert.equal(app.storageWrites.length,0);for(const call of app.fetchCalls){assert.equal(call.url,'/api/chat');assert(!/\?/.test(call.url));assert(!Object.keys(call.options.headers??{}).some(key=>/authorization|api.key/i.test(key)));assert(!JSON.stringify(call.options).includes('Bearer '));}}
+
+module.exports=(async()=>{
+  const checks=[];
+  const html='<img src=x onerror=alert(1)>';
+  const success=boot({fetchImpl:async()=>response({answer:'Yes, see the recorded results.\n'+html,sources:[{label:html,url:'https://atm/atm/#/Spaces/9/TestResults/10214810'},{label:'Unsafe JS',url:'javascript:alert(1)'},{label:'Unsafe data',url:'data:text/html,bad'},{label:'Unsafe auth',url:'https://user:secret@atm/'},{label:'Internal plan',url:'http://atm/atm/#/Spaces/9/TestPlan/297198'}],snapshotDate:'2026-11-26',provider:'Codex'})});
+  assert.equal(success.fetchCalls.length,0,'Opening the page does not send a question');
+  await success.submit();
+  assert.equal(success.handoffs.length,0,'An inline adapter must take precedence over ChatGPT handoff');
+  assert.equal(success.fetchCalls.length,1);
+  assert.equal(success.fetchCalls[0].options.method,'POST');
+  assert.equal(success.fetchCalls[0].options.headers['Content-Type'],'application/json');
+  assert.equal(success.fetchCalls[0].options.headers['X-Requested-With'],'AIM-TCoverage');
+  assert.equal(success.fetchCalls[0].options.cache,'no-store');
+  assert.equal(payload(success).question,question);
+  assert.deepEqual(payload(success).history,[]);
+  assert.equal(payload(success).filters.activeView,selectedState.view);
+  assert.deepEqual(payload(success).filters.results,selectedState.results);
+  assert.deepEqual(payload(success).filters.definitions,selectedState.definitions);
+  assert.equal(messages(success).length,2);
+  assert.equal(messages(success)[0].getAttribute('aria-label'),'Your question');
+  assert.equal(messages(success)[0].children[1].textContent,question);
+  assert.equal(byClass(success.transcript,'aimt-chat-message-text')[1].textContent,'Yes, see the recorded results.\n'+html);
+  assert.equal(descendants(success.transcript).filter(item=>item.tagName==='IMG').length,0);
+  const links=descendants(success.transcript).filter(item=>item.tagName==='A');
+  assert.equal(links.length,2,'Only safe source links are rendered');
+  assert.equal(links[0].textContent,html);
+  for(const link of links){assert.equal(link.rel,'noopener noreferrer');assert.equal(link.target,'_blank');}
+  assert.equal(success.transcript.getAttribute('aria-busy'),'false');
+  assert(success.transcript.textContent.includes('Snapshot: 2026-11-26'));
+  assert(success.transcript.textContent.includes('AI: Codex'));
+  assert.equal(success.elements['aimt-ai-question-9'].value,question);
+  assert.equal(success.elements['aimt-ai-submit-9'].disabled,false);
+  assert.equal(success.elements['aimt-ai-submit-9'].textContent,'Ask Me');
+  assert.equal(success.elements['aimt-ai-open-page-9'].hidden,true);
+  assertPrivate(success);
+  checks.push('actual Ask Me form routes into the inline transcript','same-origin authenticated-service request headers','verbatim question and current filters','safe plaintext answers and labels','safe evidence URLs only','source and snapshot metadata','no ChatGPT handoff or draft persistence');
+
+  const caseRows=Array.from({length:8},(_,index)=>({id:100+index,caseId:200+index,name:index===0?html:'AIM-T case '+index,status:index<6?'Passed':'Failed',project:'Medusa1_FP10',release:'PI0085_Mono',configuration:'WLAN: MediaTek RZ616',defects:index<6?[]:['SWDEV-602589'],caseUrl:index===0?'javascript:alert(1)':'https://atm/atm/#/TestCases/'+(200+index),resultUrl:'https://atm/atm/#/Spaces/9/CoverageMapTestPlan/browse/(list:folder//detail:testPlan%7C309624%7CManual)'}));
+  caseRows[1].name='AIM-T, "quoted"\ncase';caseRows[2].name='=HYPERLINK("https://example.com","x")';caseRows[7].project='OtherProject';
+  const evidence=boot({fetchImpl:async()=>response({answer:'Eight matching executions.',caseResults:caseRows,moreResults:false,sources:[],snapshotDate:'2026-11-26'})});
+  await evidence.submit();
+  const tables=descendants(evidence.transcript).filter(item=>item.tagName==='TABLE');
+  assert.equal(tables.length,1);
+  assert.equal(descendants(tables[0]).filter(item=>item.tagName==='TBODY')[0].children.length,8);
+  assert.equal(byClass(evidence.transcript,'aimt-chat-result-chart')[0].getAttribute('aria-label'),'8 result records: 6 Passed, 2 Failed');
+  assert.equal(byClass(evidence.transcript,'aimt-chat-result-badge').filter(item=>item.textContent==='Failed').length,2);
+  assert(evidence.transcript.textContent.includes('8 result records · 8 test cases'));
+  assert(evidence.transcript.textContent.includes('SWDEV-602589'));
+  assert(evidence.transcript.textContent.includes('WLAN: MediaTek RZ616'));
+  assert(evidence.transcript.textContent.includes(html));
+  assert.equal(descendants(evidence.transcript).filter(item=>item.tagName==='IMG').length,0);
+  assert(!descendants(evidence.transcript).filter(item=>item.tagName==='A').some(link=>String(link.href).startsWith('javascript:')));
+  checks.push('eight-case result table and outcome chart','status counts agree with rendered rows','real configuration and defect evidence','safe result-row text and links');
+  assert.deepEqual(descendants(tables[0]).filter(item=>item.tagName==='TH').map(item=>item.textContent),['Test case','Project','RZ616','Result']);
+  const resultRows=descendants(tables[0]).filter(item=>item.tagName==='TBODY')[0].children;
+  assert(resultRows.every(row=>row.children[2].textContent==='Yes'));
+  assert.deepEqual(resultRows.map(row=>row.children[1].textContent),caseRows.map(row=>row.project));
+  byClass(evidence.transcript,'aimt-chat-export')[0].click();
+  assert.equal(evidence.downloads.length,1);assert.equal(evidence.downloads[0].filename,'atm-space9-RZ616-results-2026-11-26.csv');
+  assert.equal(evidence.blobs[0].options.type,'text/csv;charset=utf-8');
+  const csv=evidence.blobs[0].parts.join('');assert(csv.startsWith('\uFEFF'));
+  const exported=parseCsv(csv);assert.equal(exported.length,9);assert(exported.slice(1).every(row=>row.length===exported[0].length));
+  const hardwareIndex=exported[0].indexOf('RZ616'),outcomeIndex=exported[0].indexOf('Result');
+  assert(exported.slice(1).every(row=>row[hardwareIndex]==='Yes'));
+  assert.equal(exported.slice(1).filter(row=>row[outcomeIndex]==='Failed').length,2);
+  assert.equal(exported[2][1],caseRows[1].name);assert.equal(exported[3][1],"'"+caseRows[2].name);
+  assert(exported[0].includes('Case URL'));assert(exported[0].includes('Result URL'));
+  assert.equal(exported[0].filter(value=>value==='Project').length,1);assert.deepEqual(exported.slice(1).map(row=>row[exported[0].indexOf('Project')]),caseRows.map(row=>row.project));
+  await evidence.advance(1000);assert.deepEqual(evidence.revoked,['blob:atm-results']);
+  const mixedRows=[caseRows[0],{...caseRows[1],configuration:'WLAN: MediaTek RZ717'},{...caseRows[2],project:null,configuration:'Board: no WLAN metadata'}];
+  const mixed=boot({fetchImpl:async()=>response({answer:'Mixed hardware.',caseResults:mixedRows,sources:[]})});await mixed.submit();
+  const mixedBody=descendants(mixed.transcript).find(item=>item.tagName==='TBODY');
+  assert.deepEqual(mixedBody.children.map(row=>row.children[2].textContent),['Yes','No','Unknown']);
+  assert.equal(mixedBody.children[2].children[1].textContent,'Unspecified');
+  const followup=boot({fetchImpl:async()=>response({answer:'Matching rows.',caseResults:caseRows,sources:[]})});await followup.submit();followup.elements['aimt-ai-question-9'].value='Show the failed cases';await followup.submit();
+  assert.equal(descendants(followup.transcript).filter(item=>item.tagName==='TH'&&item.textContent==='RZ616').length,2);
+  checks.push('question-specific RZ616 column','hardware values use WLAN evidence including failed rows','Excel-readable CSV download preserves headers, rows, links, and Unicode','CSV quoting and formula safety','export download cleanup','hardware context retained for follow-up questions');
+
+  let release;
+  const pending=boot({fetchImpl:()=>new Promise(resolve=>{release=resolve;})});
+  const first=pending.submit();await flush();
+  assert.equal(pending.form.aiPending(),true);assert.equal(pending.inline.pending(),true);
+  assert.equal(pending.elements['aimt-ai-submit-9'].disabled,true);
+  assert.equal(pending.elements['aimt-ai-example-9'].disabled,true);
+  assert.equal(pending.transcript.getAttribute('aria-busy'),'true');
+  assert.equal(byClass(pending.transcript,'is-thinking').length,1);
+  await pending.submit();
+  await assert.rejects(pending.window.aimtInlineChat({question:'Duplicate direct adapter call'}),error=>error.handledInline===true);
+  assert.equal(pending.fetchCalls.length,1);
+  release(response({answer:'Completed.'}));await first;
+  assert.equal(pending.form.aiPending(),false);assert.equal(pending.inline.pending(),false);
+  assert.equal(pending.elements['aimt-ai-submit-9'].disabled,false);
+  assert.equal(pending.elements['aimt-ai-example-9'].disabled,false);
+  checks.push('thinking indicator and disabled controls','form and direct-adapter concurrency guard','successful completion restores controls');
+
+  const history=boot({fetchImpl:async(url,options,calls)=>response({answer:'Answer '+calls.length})});
+  for(let i=1;i<=5;i++){history.elements['aimt-ai-question-9'].value='Question '+i;await history.submit();}
+  assert.equal(payload(history,0).history.length,0);
+  assert.equal(payload(history,4).history.length,6);
+  assert.deepEqual(payload(history,4).history.map(item=>item.content),['Question 2','Answer 2','Question 3','Answer 3','Question 4','Answer 4']);
+  assert.deepEqual(JSON.parse(JSON.stringify(history.inline.history())).map(item=>item.content),['Question 3','Answer 3','Question 4','Answer 4','Question 5','Answer 5']);
+  assertPrivate(history);
+  checks.push('six-message rolling conversation history stays in memory');
+
+  let attempts=0;
+  const failure=boot({fetchImpl:async()=>++attempts===1?response({message:'AI connection unavailable. Please retry.'},{status:503}):response({answer:'Connection recovered.'})});
+  await failure.submit();
+  assert.equal(byClass(failure.transcript,'is-error').length,1);
+  assert(failure.transcript.textContent.includes('AI connection unavailable. Please retry.'));
+  assert.equal(failure.elements['aimt-ai-error-9'].hidden,true,'A handled transcript error must not be duplicated below the form');
+  assert.equal(failure.elements['aimt-ai-submit-9'].disabled,false);
+  assert.equal(failure.inline.history().length,0);
+  await failure.submit();
+  assert(failure.transcript.textContent.includes('Connection recovered.'));
+  assert.equal(payload(failure,1).history.length,0,'A failed turn does not enter the model history');
+  checks.push('inline service error shown once','failed turns excluded and retry recovers');
+
+  const invalid=boot();
+  invalid.elements['aimt-ai-question-9'].value=' \n ';
+  await invalid.submit();
+  assert.equal(invalid.fetchCalls.length,0);assert.equal(messages(invalid).length,0);assert.equal(invalid.elements['aimt-ai-question-9'].getAttribute('aria-invalid'),'true');
+  invalid.elements['aimt-ai-question-9'].value='x'.repeat(2001);await invalid.submit();assert.equal(invalid.fetchCalls.length,0);
+  invalid.elements['aimt-ai-example-9'].dispatchEvent(event('click'));
+  assert.equal(invalid.fetchCalls.length,0);assert.match(invalid.elements['aimt-ai-question-9'].value,/RZ616/);
+  checks.push('empty and overlong questions never send','example fills without auto-send');
+
+  const file=boot({protocol:'file:'});
+  await file.submit();
+  assert.equal(file.fetchCalls.length,0);assert.equal(file.handoffs.length,0);assert.equal(file.assigned.length,0);
+  const liveLink=descendants(file.transcript).find(item=>item.tagName==='A');
+  assert.equal(liveLink.href,'http://127.0.0.1:8779/');assert(!liveLink.href.includes('RZ616'));
+  assert.equal(file.elements['aimt-ai-question-9'].value,question);
+  assert.equal(file.elements['aimt-ai-submit-9'].disabled,false);
+  checks.push('file view offers live service link without question in URL');
+
+  for(const kind of ['network','invalid JSON','empty answer','missing fetch']){
+    const app=boot({fetchImpl:kind==='network'?async()=>{throw new Error('Network unavailable');}:kind==='invalid JSON'?async()=>response(null,{json:async()=>{throw new Error('Invalid JSON');}}):kind==='empty answer'?async()=>response({answer:''}):null});
+    await app.submit();assert.equal(byClass(app.transcript,'is-error').length,1);assert.equal(app.elements['aimt-ai-submit-9'].disabled,false);assert.equal(app.inline.pending(),false);assert.equal(app.handoffs.length,0);
+  }
+  checks.push('network, JSON, missing-answer and missing-fetch errors recover');
+
+  for(const kind of ['fetch','JSON body']){
+    const app=boot({fetchImpl:kind==='fetch'?()=>new Promise(()=>{}):async()=>response(null,{json:()=>new Promise(()=>{})})});
+    const completion=app.submit();await flush();await app.advance(119999);assert.equal(app.elements['aimt-ai-submit-9'].disabled,true);await app.advance(1);await completion;
+    assert.equal(app.fetchCalls[0].options.signal.aborted,true);assert.equal(app.elements['aimt-ai-submit-9'].disabled,false);assert.equal(app.inline.pending(),false);assert.equal(byClass(app.transcript,'is-error').length,1);assert.match(app.transcript.textContent,/taking too long/);assert.equal(app.timers.size,0);
+  }
+  checks.push('120-second timeout bounds fetch and JSON body with abort');
+  return{passed:true,source:'actual shell adapter and original fragment form',checks,browserVisualVerified:false};
+})();

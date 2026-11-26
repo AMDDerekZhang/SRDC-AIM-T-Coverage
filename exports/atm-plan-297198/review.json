@@ -1,0 +1,141 @@
+{
+  "metadata": {
+    "testPlanId": 297198,
+    "spaceId": 9,
+    "name": "Commercial_AIMT",
+    "sourceUrl": "https://atm/atm/#/Spaces/9/CoverageMapTestPlan/browse/(list:folder//detail:testPlan%7C297198%7CManual)",
+    "retrievedAt": "2026-11-25T16:07:46.410759+08:00",
+    "note": "Exact case version/revision pairs referenced by the plan; repeated cases across configurations remain separate in tasks.json. No ATM records were modified.",
+    "uniqueTestCases": 23,
+    "caseRevisionPairs": 26,
+    "taskCount": 45,
+    "resultCount": 45,
+    "recordedConfigurations": 12,
+    "configurationMismatchCount": 3,
+    "caseStepCountAcrossRevisions": 110,
+    "configurationProvenance": "tasks.json retains the current plan-tree assignedConfiguration and the execution-record recordedResultConfiguration. Use results.json for recorded execution configurations."
+  },
+  "statusCounts": {
+    "Passed": 29,
+    "Failed": 5,
+    "Blocked": 11
+  },
+  "familyCounts": {
+    "BIOS KVM": {
+      "Passed": 11
+    },
+    "Power control": {
+      "Passed": 2,
+      "Failed": 4
+    },
+    "OS KVM": {
+      "Passed": 5
+    },
+    "TCR": {
+      "Failed": 1,
+      "Passed": 4
+    },
+    "BIOS update": {
+      "Blocked": 6
+    },
+    "Remote disk wipe": {
+      "Passed": 6
+    },
+    "WinRE / recovery KVM": {
+      "Blocked": 5
+    },
+    "Z-state wake": {
+      "Passed": 1
+    }
+  },
+  "requirementCoverage": "Not calculable: no coverage maps, requirement IDs/names, or Jama document keys returned; no required scope denominator supplied.",
+  "configurationDiscrepancies": [
+    {
+      "resultId": 9685045,
+      "taskId": 8786892,
+      "assignedConfiguration": {
+        "id": 163139,
+        "elements": {
+          "CPU": "MDS1 28W FP10 F7 Mono B0",
+          "Memory": "Hynix LPCAMM 8533 64G",
+          "Motherboard": "Juniper LPCAMM",
+          "NIC": "Realtek RTL8111",
+          "Operating System": "Windows 11 26H1 latest",
+          "SiteLocation": "Shanghai"
+        },
+        "group": "SysValDev"
+      },
+      "recordedConfiguration": {
+        "id": 162907,
+        "elements": {
+          "CPU": "MDS1 28W FP10 F7 Mono B0",
+          "Motherboard": "Plum LP5",
+          "NIC": "Realtek RTL8111",
+          "Operating System": "Windows 11 26H1 latest",
+          "SiteLocation": "Shanghai"
+        }
+      },
+      "status": "Passed"
+    },
+    {
+      "resultId": 9685178,
+      "taskId": 8786894,
+      "assignedConfiguration": {
+        "id": 163140,
+        "elements": {
+          "CPU": "MDS1 28W FP10 F9 Mono B0",
+          "Memory": "Hynix LPCAMM 8533 64G",
+          "Motherboard": "Juniper LPCAMM",
+          "NIC": "Realtek RTL8125BP",
+          "Operating System": "Windows 11 26H1 latest",
+          "SiteLocation": "Shanghai"
+        },
+        "group": "SysValDev"
+      },
+      "recordedConfiguration": {
+        "id": 162909,
+        "elements": {
+          "CPU": "MDS1 28W FP10 F9 Mono B0",
+          "Motherboard": "Plum LP5",
+          "NIC": "Realtek RTL8125BP",
+          "Operating System": "Windows 11 26H1 latest",
+          "SiteLocation": "Shanghai"
+        }
+      },
+      "status": "Passed"
+    },
+    {
+      "resultId": 9685179,
+      "taskId": 8786895,
+      "assignedConfiguration": {
+        "id": 163140,
+        "elements": {
+          "CPU": "MDS1 28W FP10 F9 Mono B0",
+          "Memory": "Hynix LPCAMM 8533 64G",
+          "Motherboard": "Juniper LPCAMM",
+          "NIC": "Realtek RTL8125BP",
+          "Operating System": "Windows 11 26H1 latest",
+          "SiteLocation": "Shanghai"
+        },
+        "group": "SysValDev"
+      },
+      "recordedConfiguration": {
+        "id": 162909,
+        "elements": {
+          "CPU": "MDS1 28W FP10 F9 Mono B0",
+          "Motherboard": "Plum LP5",
+          "NIC": "Realtek RTL8125BP",
+          "Operating System": "Windows 11 26H1 latest",
+          "SiteLocation": "Shanghai"
+        }
+      },
+      "status": "Passed"
+    }
+  ],
+  "notes": [
+    "Plan lifecycle Completed; aggregate result Failed.",
+    "Two configurations, 161236 and 161242, have no tasks or results in this plan; applicability is unknown.",
+    "All 16 nonpassing results have linked defect IDs. Defect statuses and root causes were not retrieved.",
+    "Current IsObsolete flags should be checked before reusing cases; they do not prove the September executions used invalid definitions."
+  ]
+}

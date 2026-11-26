@@ -1,0 +1,272 @@
+[
+  {
+    "id": 163139,
+    "elements": {
+      "CPU": "MDS1 28W FP10 F7 Mono B0",
+      "Memory": "Hynix LPCAMM 8533 64G",
+      "Motherboard": "Juniper LPCAMM",
+      "NIC": "Realtek RTL8111",
+      "Operating System": "Windows 11 26H1 latest",
+      "SiteLocation": "Shanghai"
+    },
+    "group": "SysValDev",
+    "tester": "Bao, Sheng",
+    "assignedCaseCount": 1
+  },
+  {
+    "id": 163140,
+    "elements": {
+      "CPU": "MDS1 28W FP10 F9 Mono B0",
+      "Memory": "Hynix LPCAMM 8533 64G",
+      "Motherboard": "Juniper LPCAMM",
+      "NIC": "Realtek RTL8125BP",
+      "Operating System": "Windows 11 26H1 latest",
+      "SiteLocation": "Shanghai"
+    },
+    "group": "SysValDev",
+    "tester": "Bao, Sheng",
+    "assignedCaseCount": 2
+  },
+  {
+    "id": 161242,
+    "elements": {
+      "CPU": "MDS1 28W FP10 F9 Mono B0",
+      "Discrete GPU": "NV 5080",
+      "Memory": "Micron DDR5 7200 16G",
+      "Motherboard": "Hickory DR5",
+      "Operating System": "Windows 11 26H1 latest",
+      "SiteLocation": "Shanghai",
+      "WLAN Modules": "MediaTek RZ717/MT7925 MT7925 Wi-Fi 7 (11be)"
+    },
+    "group": "SysValDev",
+    "tester": "Dou, Lei",
+    "assignedCaseCount": 0
+  },
+  {
+    "id": 161236,
+    "elements": {
+      "CPU": "MDS1 28W FP10 F9 Mono B0",
+      "Memory": "Micron DDR5 7200 32G",
+      "Motherboard": "Hickory DR5",
+      "Operating System": "Windows 11 26H1 latest",
+      "SiteLocation": "Shanghai",
+      "WLAN Modules": "MediaTek MT7928 MT7928 Wi-Fi 7 (11be)"
+    },
+    "group": "SysValDev",
+    "tester": "Dou, Lei",
+    "assignedCaseCount": 0
+  },
+  {
+    "id": 162805,
+    "elements": {
+      "AP Type": "Corporation",
+      "CPU": "MDS1 28W FP10 F9 Mono B0",
+      "Memory": "Micron LPCAMM 8533 32G",
+      "Motherboard": "Juniper LPCAMM",
+      "Operating System": "Windows 11 26H1 latest",
+      "SiteLocation": "Shanghai",
+      "WLAN Modules": "MediaTek RZ616/MT7922 MT7922 Wi-Fi 6E (11ax)"
+    },
+    "group": "SysValDev",
+    "tester": "Liu, Zhonghe",
+    "assignedCaseCount": 10
+  },
+  {
+    "id": 163050,
+    "elements": {
+      "AP Type": "Corporation",
+      "CPU": "MDS1 28W FP10 F7 Mono B0",
+      "Motherboard": "Dorne LP5",
+      "Operating System": "Windows 11 25H2 latest",
+      "SiteLocation": "Shanghai",
+      "WLAN Modules": "MediaTek RZ616/MT7922 MT7922 Wi-Fi 6E (11ax)"
+    },
+    "group": "SysValDev",
+    "tester": "Pan, Lingyu",
+    "assignedCaseCount": 0
+  },
+  {
+    "id": 162813,
+    "elements": {
+      "AP Type": "Corporation",
+      "CPU": "MDS1 28W FP10 F7 Mono B0",
+      "Motherboard": "Plum LP5",
+      "Operating System": "Windows 11 26H2 latest",
+      "SiteLocation": "Shanghai",
+      "WLAN Modules": "MediaTek MT7928 MT7928 Wi-Fi 7 (11be)"
+    },
+    "group": "SysValDev",
+    "tester": "Pan, Lingyu",
+    "assignedCaseCount": 3
+  },
+  {
+    "id": 162806,
+    "elements": {
+      "AP Type": "Personal",
+      "CPU": "MDS1 28W FP10 F9 Mono B0",
+      "Discrete GPU": "NV 5080",
+      "Memory": "Micron DDR5 7200 16G",
+      "Motherboard": "Hickory DR5",
+      "Operating System": "Windows 11 26H1 latest",
+      "SiteLocation": "Shanghai",
+      "WLAN Modules": "MediaTek RZ717/MT7925 MT7925 Wi-Fi 7 (11be)"
+    },
+    "group": "SysValDev",
+    "tester": "Pan, Lingyu",
+    "assignedCaseCount": 1
+  },
+  {
+    "id": 162807,
+    "elements": {
+      "AP Type": "Personal",
+      "CPU": "MDS1 28W FP10 F9 Mono B0",
+      "Memory": "Micron DDR5 7200 32G",
+      "Motherboard": "Hickory DR5",
+      "Operating System": "Windows 11 26H1 latest",
+      "SiteLocation": "Shanghai",
+      "WLAN Modules": "MediaTek MT7928 MT7928 Wi-Fi 7 (11be)"
+    },
+    "group": "SysValDev",
+    "tester": "Pan, Lingyu",
+    "assignedCaseCount": 7
+  },
+  {
+    "id": 163050,
+    "elements": {
+      "AP Type": "Corporation",
+      "CPU": "MDS1 28W FP10 F7 Mono B0",
+      "Motherboard": "Dorne LP5",
+      "Operating System": "Windows 11 25H2 latest",
+      "SiteLocation": "Shanghai",
+      "WLAN Modules": "MediaTek RZ616/MT7922 MT7922 Wi-Fi 6E (11ax)"
+    },
+    "group": "SysValDev",
+    "tester": "Song, AiHong (Celine)",
+    "assignedCaseCount": 3
+  },
+  {
+    "id": 162907,
+    "elements": {
+      "CPU": "MDS1 28W FP10 F7 Mono B0",
+      "Motherboard": "Plum LP5",
+      "NIC": "Realtek RTL8111",
+      "Operating System": "Windows 11 26H1 latest",
+      "SiteLocation": "Shanghai"
+    },
+    "group": "SysValDev",
+    "tester": "Song, AiHong (Celine)",
+    "assignedCaseCount": 0
+  },
+  {
+    "id": 162909,
+    "elements": {
+      "CPU": "MDS1 28W FP10 F9 Mono B0",
+      "Motherboard": "Plum LP5",
+      "NIC": "Realtek RTL8125BP",
+      "Operating System": "Windows 11 26H1 latest",
+      "SiteLocation": "Shanghai"
+    },
+    "group": "SysValDev",
+    "tester": "Song, AiHong (Celine)",
+    "assignedCaseCount": 0
+  },
+  {
+    "id": 163050,
+    "elements": {
+      "AP Type": "Corporation",
+      "CPU": "MDS1 28W FP10 F7 Mono B0",
+      "Motherboard": "Dorne LP5",
+      "Operating System": "Windows 11 25H2 latest",
+      "SiteLocation": "Shanghai",
+      "WLAN Modules": "MediaTek RZ616/MT7922 MT7922 Wi-Fi 6E (11ax)"
+    },
+    "group": "SysValDev",
+    "tester": "Sun, Ziyan",
+    "assignedCaseCount": 0
+  },
+  {
+    "id": 162808,
+    "elements": {
+      "AP Type": "Corporation",
+      "CPU": "MDS1 28W FP10 F7 Mono B0",
+      "Motherboard": "Dorne LP5",
+      "Operating System": "Windows 11 26H1 latest",
+      "SiteLocation": "Shanghai",
+      "WLAN Modules": "MediaTek MT7928 MT7928 Wi-Fi 7 (11be)"
+    },
+    "group": "SysValDev",
+    "tester": "Sun, Ziyan",
+    "assignedCaseCount": 1
+  },
+  {
+    "id": 162811,
+    "elements": {
+      "AP Type": "Corporation",
+      "CPU": "MDS1 28W FP10 F9 Mono B0",
+      "Motherboard": "Dorne_lite LP5",
+      "Operating System": "Windows 11 26H1 latest",
+      "SiteLocation": "Shanghai",
+      "WLAN Modules": "MediaTek RZ717/MT7925 MT7925 Wi-Fi 7 (11be)"
+    },
+    "group": "SysValDev",
+    "tester": "Sun, Ziyan",
+    "assignedCaseCount": 14
+  },
+  {
+    "id": 162810,
+    "elements": {
+      "AP Type": "Personal",
+      "CPU": "MDS1 28W FP10 F9 Mono B0",
+      "Motherboard": "Dorne LP5",
+      "Operating System": "Windows 11 26H1 latest",
+      "SiteLocation": "Shanghai",
+      "WLAN Modules": "MediaTek RZ717/MT7925 MT7925 Wi-Fi 7 (11be)"
+    },
+    "group": "SysValDev",
+    "tester": "Sun, Ziyan",
+    "assignedCaseCount": 1
+  },
+  {
+    "id": 162813,
+    "elements": {
+      "AP Type": "Corporation",
+      "CPU": "MDS1 28W FP10 F7 Mono B0",
+      "Motherboard": "Plum LP5",
+      "Operating System": "Windows 11 26H2 latest",
+      "SiteLocation": "Shanghai",
+      "WLAN Modules": "MediaTek MT7928 MT7928 Wi-Fi 7 (11be)"
+    },
+    "group": "SysValDev",
+    "tester": "Yao, Peihan",
+    "assignedCaseCount": 0
+  },
+  {
+    "id": 162812,
+    "elements": {
+      "AP Type": "Personal",
+      "CPU": "MDS1 28W FP10 F7 Mono B0",
+      "Motherboard": "Plum LP5",
+      "Operating System": "Windows 11 26H1 latest",
+      "SiteLocation": "Shanghai",
+      "WLAN Modules": "MediaTek RZ616/MT7922 MT7922 Wi-Fi 6E (11ax)"
+    },
+    "group": "SysValDev",
+    "tester": "Yao, Peihan",
+    "assignedCaseCount": 1
+  },
+  {
+    "id": 162814,
+    "elements": {
+      "AP Type": "Personal",
+      "CPU": "MDS1 28W FP10 F9 Mono B0",
+      "Discrete GPU": "NV 5080",
+      "Motherboard": "Plum LP5",
+      "Operating System": "Windows 11 26H1 latest",
+      "SiteLocation": "Shanghai",
+      "WLAN Modules": "MediaTek RZ717/MT7925 MT7925 Wi-Fi 7 (11be)"
+    },
+    "group": "SysValDev",
+    "tester": "Yao, Peihan",
+    "assignedCaseCount": 1
+  }
+]

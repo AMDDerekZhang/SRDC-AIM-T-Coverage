@@ -1,0 +1,199 @@
+<div id="aimt-space9-explorer">
+  <style>
+    #aimt-space9-explorer { display: grid; gap: calc(var(--font-size-base) * 1); color: var(--foreground); }
+    #aimt-space9-explorer .aimt-panel:not([hidden]) { display: grid; gap: calc(var(--font-size-base) * 1); }
+    #aimt-space9-explorer .aimt-wrap { overflow-wrap: anywhere; }
+    #aimt-space9-explorer .aimt-pagination { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--font-size-base) * 0.5); }
+  </style>
+  <div class="viz-controls">
+    <label class="form-label" for="aimt-view-9">View
+      <select id="aimt-view-9" class="form-select"><option value="results">Execution results</option><option value="definitions">Case definitions</option></select>
+    </label>
+  </div>
+  <section id="aimt-results-panel-9" class="aimt-panel" aria-label="Execution results">
+    <div class="viz-controls">
+      <label class="form-label" for="aimt-results-search-9">Search result case or plan
+        <input id="aimt-results-search-9" type="search" class="form-control" placeholder="Case ID, name, result ID or plan" autocomplete="off">
+      </label>
+      <label class="form-label" for="aimt-results-project-9">Project
+        <select id="aimt-results-project-9" class="form-select"><option value="">All projects</option></select>
+      </label>
+      <label class="form-label" for="aimt-results-release-9">Release
+        <select id="aimt-results-release-9" class="form-select"><option value="">All releases</option></select>
+      </label>
+      <label class="form-label" for="aimt-results-plan-9">Test plan
+        <select id="aimt-results-plan-9" class="form-select"><option value="">All test plans</option></select>
+      </label>
+      <label class="form-label" for="aimt-results-status-9">Result status
+        <select id="aimt-results-status-9" class="form-select"><option value="">All outcomes</option></select>
+      </label>
+    </div>
+    <div id="aimt-results-count-9" class="tabular-nums" aria-live="polite"></div>
+    <div class="table-responsive">
+      <table class="table table-sm" aria-label="AIM-T execution results across ATM Space 9 projects">
+        <thead><tr>
+          <th scope="col" aria-sort="none"><button type="button" class="btn btn-ghost" data-results-sort="id">Result ID</button></th>
+          <th scope="col" aria-sort="none"><button type="button" class="btn btn-ghost" data-results-sort="name">Case</button></th>
+          <th scope="col">Project</th><th scope="col">Release and label</th><th scope="col">Test plan</th><th scope="col">Configuration</th>
+          <th scope="col" aria-sort="none"><button type="button" class="btn btn-ghost" data-results-sort="status">Outcome</button></th>
+          <th scope="col" aria-sort="descending"><button type="button" class="btn btn-ghost" data-results-sort="date">Executed</button></th>
+        </tr></thead><tbody id="aimt-results-body-9"></tbody>
+      </table>
+    </div>
+    <div class="aimt-pagination" aria-label="Execution results pagination"><button id="aimt-results-prev-9" type="button" class="btn">Previous</button><span id="aimt-results-page-9" class="tabular-nums" aria-live="polite"></span><button id="aimt-results-next-9" type="button" class="btn">Next</button></div>
+  </section>
+  <section id="aimt-definitions-panel-9" class="aimt-panel" aria-label="Case definitions" hidden>
+    <div class="viz-controls">
+      <label class="form-label" for="aimt-definitions-search-9">Search case ID or name<input id="aimt-definitions-search-9" type="search" class="form-control" placeholder="For example: power control" autocomplete="off"></label>
+      <label class="form-label" for="aimt-definitions-status-9">Revision status<select id="aimt-definitions-status-9" class="form-select"><option value="">All statuses</option><option value="Released">Released</option><option value="Draft">Draft</option></select></label>
+      <label class="form-label" for="aimt-definitions-tool-9">Tool in name<select id="aimt-definitions-tool-9" class="form-select"><option value="">All tools</option></select></label>
+      <label class="form-label" for="aimt-definitions-feature-9">Feature in name<select id="aimt-definitions-feature-9" class="form-select"><option value="">All features</option></select></label>
+    </div>
+    <div id="aimt-definitions-count-9" class="tabular-nums" aria-live="polite"></div>
+    <div class="table-responsive"><table class="table table-sm" aria-label="AIM-T case definitions in ATM Space 9"><thead><tr>
+      <th scope="col" aria-sort="none"><button type="button" class="btn btn-ghost" data-definitions-sort="id">Case ID</button></th>
+      <th scope="col" aria-sort="ascending"><button type="button" class="btn btn-ghost" data-definitions-sort="name">Test case</button></th>
+      <th scope="col">Tool</th><th scope="col">Feature</th>
+      <th scope="col" aria-sort="none"><button type="button" class="btn btn-ghost" data-definitions-sort="status">Revision state</button></th>
+    </tr></thead><tbody id="aimt-definitions-body-9"></tbody></table></div>
+    <div class="aimt-pagination" aria-label="Case definitions pagination"><button id="aimt-definitions-prev-9" type="button" class="btn">Previous</button><span id="aimt-definitions-page-9" class="tabular-nums" aria-live="polite"></span><button id="aimt-definitions-next-9" type="button" class="btn">Next</button></div>
+  </section>
+  <script id="aimt-results-data-9" type="application/json">__AIMT_RESULT_DATA__</script>
+  <script id="aimt-definitions-data-9" type="application/json">__AIMT_DEFINITION_DATA__</script>
+</div>
+<script>
+(() => {
+  'use strict';
+  const root = document.getElementById('aimt-space9-explorer');
+  if (!root) return;
+  const resultPayload = JSON.parse(document.getElementById('aimt-results-data-9').textContent);
+  const resultFields = ['id','caseId','name','v','r','status','project','release','label','planId','planName','instance','configurationId','configuration','date','tester','defects'];
+  const stringFields = new Set(['name','status','project','release','label','planName','instance','configuration','date','tester','defects']);
+  const rawResults = Array.isArray(resultPayload) ? resultPayload : resultPayload.rows.map(row => Object.fromEntries(resultFields.map((key,index) => [key,stringFields.has(key) ? resultPayload.strings[row[index]] : row[index]])));
+  const definitionPayload = JSON.parse(document.getElementById('aimt-definitions-data-9').textContent);
+  const definitionFields = ['id','name','status','v','r','released','tool','feature'];
+  const definitions = Array.isArray(definitionPayload) ? definitionPayload : definitionPayload.rows.map(row=>Object.fromEntries(definitionFields.map((key,index)=>[key,[1,2,6,7].includes(index)?definitionPayload.strings[row[index]]:row[index]])));
+  const text = value => value === null || value === undefined || value === '' ? 'Unspecified' : String(value);
+  const results = rawResults.map(row => ({...row,project:text(row.project),release:text(row.release),status:text(row.status),planKey:row.planId === null || row.planId === undefined || row.planId === '' ? 'Unspecified' : String(row.planId)}));
+  const unique = (source,key) => Array.from(new Set(source.map(row=>row[key]))).sort((a,b)=>String(a).localeCompare(String(b),undefined,{numeric:true}));
+  const resultOptions = {project:unique(results,'project'),release:unique(results,'release'),plan:unique(results,'planKey'),status:unique(results,'status')};
+  const definitionOptions = {status:['Released','Draft'],tool:unique(definitions,'tool'),feature:unique(definitions,'feature')};
+  const viewField = document.getElementById('aimt-view-9');
+  const panels = {results:document.getElementById('aimt-results-panel-9'),definitions:document.getElementById('aimt-definitions-panel-9')};
+  const fieldNames = {results:['search','project','release','plan','status'],definitions:['search','status','tool','feature']};
+  const controls = {};
+  for (const kind of ['results','definitions']) controls[kind] = Object.fromEntries(fieldNames[kind].map(key=>[key,document.getElementById('aimt-'+kind+'-'+key+'-9')]));
+  const sortButtons = {results:Array.from(root.querySelectorAll('[data-results-sort]')),definitions:Array.from(root.querySelectorAll('[data-definitions-sort]'))};
+  const pageSize = 25;
+  const defaults = {results:{search:'',project:'',release:'',plan:'',status:'',sortKey:'date',sortDirection:'desc',page:1},definitions:{search:'',status:'',tool:'',feature:'',sortKey:'name',sortDirection:'asc',page:1}};
+  function normalizePart(kind,value) {
+    const source = value && typeof value === 'object' ? value : {};
+    const options = kind === 'results' ? resultOptions : definitionOptions;
+    const normalized = {...defaults[kind]};
+    normalized.search = typeof source.search === 'string' ? source.search.slice(0,300) : '';
+    for (const [key,values] of Object.entries(options)) normalized[key] = values.includes(source[key]) ? source[key] : '';
+    const allowedSort = kind === 'results' ? ['id','name','status','date'] : ['id','name','status'];
+    normalized.sortKey = allowedSort.includes(source.sortKey) ? source.sortKey : defaults[kind].sortKey;
+    normalized.sortDirection = source.sortDirection === 'asc' || source.sortDirection === 'desc' ? source.sortDirection : defaults[kind].sortDirection;
+    normalized.page = Number.isInteger(source.page) && source.page > 0 ? source.page : 1;
+    return normalized;
+  }
+  function normalizeState(value) {
+    const source = value && typeof value === 'object' ? value : {};
+    return {view:source.view==='definitions'?'definitions':'results',results:normalizePart('results',source.results),definitions:normalizePart('definitions',source.definitions)};
+  }
+  function readSavedState(snapshot) {
+    const saved = snapshot?.modelContent?.aimtExplorer ?? snapshot?.privateContent?.aimtExplorer ?? snapshot?.aimtExplorer;
+    if (saved) return normalizeState(saved);
+    const old = snapshot?.modelContent?.aimtTable ?? snapshot?.privateContent?.aimtTable ?? snapshot?.aimtTable;
+    return normalizeState(old ? {definitions:old} : {});
+  }
+  const normalizeSearch = value => String(value).toLowerCase().replace(/[_\s]+/g,' ').trim();
+  function filterAndSort(kind,source,filter) {
+    const terms = normalizeSearch(filter.search).split(' ').filter(Boolean);
+    const filtered = source.filter(row => {
+      const matches = kind === 'results' ? (!filter.project||row.project===filter.project)&&(!filter.release||row.release===filter.release)&&(!filter.plan||row.planKey===filter.plan)&&(!filter.status||row.status===filter.status) : (!filter.tool||row.tool===filter.tool)&&(!filter.feature||row.feature===filter.feature)&&(!filter.status||row.status===filter.status);
+      const searchable = kind === 'results' ? [row.id,row.caseId,row.name,row.planId,row.planName,row.instance].join(' ') : String(row.id)+' '+row.name;
+      return matches && terms.every(term=>normalizeSearch(searchable).includes(term));
+    });
+    const direction = filter.sortDirection==='desc'?-1:1;
+    return filtered.sort((a,b) => {
+      const order = filter.sortKey==='id' ? a.id-b.id : String(a[filter.sortKey]??'').localeCompare(String(b[filter.sortKey]??''),undefined,{numeric:true,sensitivity:'base'});
+      return direction*order || a.id-b.id || (a.v??0)-(b.v??0);
+    });
+  }
+  function paginate(source,requested) {
+    const pageCount = Math.max(1,Math.ceil(source.length/pageSize));
+    const page = Math.min(Math.max(1,requested),pageCount);
+    return {page,pageCount,rows:source.slice((page-1)*pageSize,page*pageSize)};
+  }
+  function addOptions(element,values,label) {
+    for(const value of values) { const option=document.createElement('option');option.value=value;option.textContent=label?label(value):value;element.append(option); }
+  }
+  for(const [key,values] of Object.entries(resultOptions)) addOptions(controls.results[key],values,key==='plan' ? value => {const row=results.find(row=>row.planKey===value);return value==='Unspecified'?value:value+' | '+(row.planName||'Unnamed plan').replace(/^\d+\s*\|\s*/,'');} : null);
+  for(const key of ['tool','feature']) addOptions(controls.definitions[key],definitionOptions[key]);
+  let state=readSavedState(window.openai?.widgetState);
+  const caseUrl = (row,revision=row.r) => 'https://atm/atm/#/TestCases/'+(row.caseId??row.id)+'?V='+(row.v??0)+(revision===null||revision===undefined?'':'&R='+revision);
+  const planUrl = row => 'https://atm/atm/#/Spaces/9/CoverageMapTestPlan/browse/(list:folder//detail:testPlan%7C'+row.planId+'%7CManual)';
+  function el(tag,content,className) {const element=document.createElement(tag);if(content!==undefined)element.textContent=String(content);if(className)element.className=className;return element;}
+  function link(label,url) {const a=el('a',label);a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a;}
+  function cell(content) {const td=el('td');if(typeof content==='string'||typeof content==='number')td.textContent=String(content);else td.append(content);return td;}
+  function configurationCell(row) {
+    let configuration=row.configuration;
+    if(typeof configuration==='string') {try{configuration=JSON.parse(configuration);}catch(_){}}
+    const details=el('details');
+    let summary;
+    if(configuration&&typeof configuration==='object') {
+      summary=[configuration.Motherboard,configuration['Operating System']].filter(Boolean).join(' / ');
+      if(!summary)summary=Object.entries(configuration).slice(0,2).map(([key,value])=>key+': '+value).join(' / ');
+      const list=el('ul');for(const [key,value] of Object.entries(configuration))list.append(el('li',key+': '+String(value),'aimt-wrap'));
+      details.append(el('summary',summary||'Configuration details','aimt-wrap'),list);
+    }else details.append(el('summary',configuration?String(configuration):'Unspecified','aimt-wrap'));
+    if(row.configurationId!==null&&row.configurationId!==undefined&&row.configurationId!=='')details.append(el('div','Configuration '+row.configurationId,'text-small'));
+    return details;
+  }
+  function resultRow(row) {
+    const tr=el('tr');
+    const caseContent=el('div');caseContent.append(link(String(row.caseId),caseUrl(row)),el('div',row.name,'aimt-wrap'),el('div','v'+(row.v??0)+(row.r===null||row.r===undefined?'':' r'+row.r),'text-small'));
+    const releaseContent=el('div',row.release,'aimt-wrap');if(row.label&&row.label!==row.release)releaseContent.append(el('div',row.label,'text-small aimt-wrap'));
+    const planContent=el('div');if(row.planId!==null&&row.planId!==undefined&&row.planId!=='')planContent.append(link(String(row.planId),planUrl(row)));planContent.append(el('div',row.planName||'Unspecified','aimt-wrap'));if(row.instance)planContent.append(el('div',row.instance,'text-small aimt-wrap'));
+    const outcome=el('div',row.status);if(row.defects) {let defects=row.defects;if(typeof defects==='string'){try{defects=JSON.parse(defects);}catch(_){}}if(Array.isArray(defects)&&defects.length)outcome.append(el('div',defects.join(', '),'text-small aimt-wrap'));}
+    const executed=el('div',row.date||'Unspecified','aimt-wrap');if(row.tester)executed.append(el('div',row.tester,'text-small aimt-wrap'));
+    tr.append(cell(String(row.id)),cell(caseContent),cell(row.project),cell(releaseContent),cell(planContent),cell(configurationCell(row)),cell(outcome),cell(executed));
+    return tr;
+  }
+  function definitionRow(row) {
+    const tr=el('tr');const revision=el('div');revision.append(link(row.status+' v'+row.v+' r'+row.r,caseUrl(row)));
+    if(row.status==='Draft'&&row.released!==null&&row.released!==undefined){const prior=el('div');prior.append(link('Released r'+row.released,caseUrl(row,row.released)));revision.append(prior);}
+    tr.append(cell(link(String(row.id),caseUrl(row))),cell(el('span',row.name,'aimt-wrap')),cell(row.tool),cell(row.feature),cell(revision));return tr;
+  }
+  function render(kind) {
+    const source=kind==='results'?results:definitions;
+    const filter=state[kind];
+    for(const [key,input] of Object.entries(controls[kind]))if(input.value!==filter[key])input.value=filter[key];
+    const filtered=filterAndSort(kind,source,filter),visible=paginate(filtered,filter.page);filter.page=visible.page;
+    const body=document.getElementById('aimt-'+kind+'-body-9');body.replaceChildren();
+    if(!filtered.length){const td=cell('No '+(kind==='results'?'execution results':'case definitions')+' match these filters.');td.colSpan=kind==='results'?8:5;const tr=el('tr');tr.append(td);body.append(tr);}
+    for(const row of visible.rows)body.append(kind==='results'?resultRow(row):definitionRow(row));
+    const start=filtered.length?(visible.page-1)*pageSize+1:0,end=Math.min(visible.page*pageSize,filtered.length);
+    const cases=new Set(filtered.map(row=>kind==='results'?row.caseId:row.id)).size;
+    const suffix=kind==='results'?'result records · '+cases+' distinct cases · '+new Set(filtered.map(row=>row.project)).size+' project labels':'versions · '+cases+' distinct cases';
+    document.getElementById('aimt-'+kind+'-count-9').textContent=start+'–'+end+' of '+filtered.length+' '+suffix;
+    document.getElementById('aimt-'+kind+'-page-9').textContent='Page '+visible.page+' of '+visible.pageCount;
+    document.getElementById('aimt-'+kind+'-prev-9').disabled=visible.page===1;document.getElementById('aimt-'+kind+'-next-9').disabled=visible.page===visible.pageCount;
+    for(const button of sortButtons[kind]){const key=button.getAttribute('data-'+kind+'-sort'),selected=key===filter.sortKey;button.parentElement.setAttribute('aria-sort',selected?(filter.sortDirection==='asc'?'ascending':'descending'):'none');const label=(kind==='results'?{id:'Result ID',name:'Case',status:'Outcome',date:'Executed'}:{id:'Case ID',name:'Test case',status:'Revision state'})[key];button.textContent=label+(selected?(filter.sortDirection==='asc'?' ↑':' ↓'):'');button.setAttribute('aria-label','Sort by '+label.toLowerCase()+(selected&&filter.sortDirection==='asc'?' descending':' ascending'));}
+  }
+  function renderAll(){viewField.value=state.view;for(const kind of ['results','definitions']){panels[kind].hidden=kind!==state.view;render(kind);}}
+  function save(){if(typeof window.openai?.setWidgetState==='function'){try{Promise.resolve(window.openai.setWidgetState({modelContent:{aimtExplorer:JSON.parse(JSON.stringify(state))},privateContent:null})).catch(()=>{});}catch(_){}}}
+  function update(kind,patch,persist=true){state[kind]=normalizePart(kind,{...state[kind],...patch});renderAll();if(persist)save();}
+  viewField.addEventListener('change',()=>{state.view=viewField.value==='definitions'?'definitions':'results';renderAll();save();});
+  for(const kind of ['results','definitions']){
+    for(const [key,input] of Object.entries(controls[kind]))input.addEventListener(key==='search'?'input':'change',()=>update(kind,{[key]:input.value,page:1}));
+    for(const direction of ['prev','next'])document.getElementById('aimt-'+kind+'-'+direction+'-9').addEventListener('click',()=>update(kind,{page:state[kind].page+(direction==='prev'?-1:1)}));
+    for(const button of sortButtons[kind])button.addEventListener('click',()=>{const key=button.getAttribute('data-'+kind+'-sort');update(kind,{sortKey:key,sortDirection:key===state[kind].sortKey&&state[kind].sortDirection==='asc'?'desc':'asc',page:1});});
+  }
+  window.addEventListener('openai:set_globals',event=>{if(event.detail?.globals&&Object.prototype.hasOwnProperty.call(event.detail.globals,'widgetState')){state=readSavedState(event.detail.globals.widgetState);renderAll();}});
+  renderAll();
+  if(globalThis.__AIMT_TEST__)globalThis.__AIMT_RESULTS_MODEL__={results,definitions,resultOptions,definitionOptions,normalizePart,normalizeState,readSavedState,filterAndSort,paginate,caseUrl,planUrl,state:()=>JSON.parse(JSON.stringify(state)),update};
+})();
+</script>

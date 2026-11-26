@@ -1,0 +1,450 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>AIM-T Coverage Explorer · ATM Space 9</title>
+  <style>__DASHBOARD_CSS__</style>
+</head>
+<body class="aimt-standalone">
+  <a class="skip-link" href="#overview">Skip to coverage overview</a>
+  <div class="dashboard-shell">
+    <aside class="sidebar" aria-label="Workspace navigation">
+      <a class="brand" href="#overview" aria-label="AIM-T Coverage Explorer home"><span class="brand-mark" aria-hidden="true">A</span><span>AIM-T<span class="brand-subtitle">COVERAGE EXPLORER</span></span></a>
+      <div class="workspace-label">ATM WORKSPACE</div>
+      <div class="workspace-name"><span class="workspace-number">09</span><span>Space 9<span class="sidebar-muted">All projects</span></span></div>
+      <nav class="sidebar-nav" aria-label="Coverage sections">
+        <a class="nav-item is-active" href="#overview" data-nav="overview" aria-current="location"><span class="nav-number">01</span>Overview</a>
+        <a class="nav-item" href="#aimt-results-panel-9" data-view-target="results" data-nav="results"><span class="nav-number">02</span>Execution results</a>
+        <a class="nav-item" href="#aimt-definitions-panel-9" data-view-target="definitions" data-nav="definitions"><span class="nav-number">03</span>Case definitions</a>
+        <a class="nav-item" href="#aimt-ai-window" data-nav="ai" aria-controls="aimt-ai-window" aria-haspopup="dialog"><span class="nav-number">04</span>Ask AI</a>
+        <a class="nav-item" href="#original-review" data-open-details="original-plan-details" data-nav="review"><span class="nav-number">05</span>Original plan review</a>
+      </nav>
+      <div class="sidebar-bottom"><span class="sidebar-caption">DATA SOURCE</span><a href="https://atm/atm/#/Spaces/9/CoverageMapTestPlan/browse/%28list:folder//detail:none%29" target="_blank" rel="noopener noreferrer">AMD Test Manager</a><p>Read-only coverage snapshot.<br>__SNAPSHOT_LONG_DATE__</p></div>
+    </aside>
+    <main class="dashboard-main">
+      <header class="topbar"><div class="breadcrumb">Validation workspace <span>/</span> <strong>Space 9</strong></div><div class="aimt-refresh-actions"><span id="aimt-refresh-status" class="aimt-refresh-status" role="status" aria-live="polite">Saved snapshot</span><button id="aimt-refresh-button" class="btn" type="button">Refresh</button></div></header>
+      <section class="overview" id="overview" aria-labelledby="page-title">
+        <div class="page-heading"><div><p class="eyebrow">AIM-T VALIDATION</p><h1 id="page-title">Coverage explorer</h1><p class="page-description">Find test evidence across every project in ATM Space 9.</p></div><div class="snapshot"><span>SNAPSHOT</span><strong>__SNAPSHOT_DATE__</strong><small>All projects · All releases</small></div></div>
+        <div class="metric-grid">
+          <article class="metric-card"><span class="metric-label">Result records</span><strong>__RESULT_COUNT__</strong><span class="metric-description">Across __PLAN_COUNT__ test plans</span></article>
+          <article class="metric-card"><span class="metric-label">Named project labels</span><strong>__PROJECT_COUNT__</strong><span class="metric-description">Plus __UNSPECIFIED_COUNT__ records without a project</span></article>
+          <article class="metric-card"><span class="metric-label">Test cases</span><strong>__CASE_COUNT__</strong><span class="metric-description">__VERSION_COUNT__ versions in the case catalog</span></article>
+          <article class="metric-card metric-attention"><span class="metric-label">Failed · Blocked · Defect</span><strong>__EXCEPTION_COUNT__</strong><span class="metric-description">Historical result records</span></article>
+        </div>
+        <section class="outcomes-panel" aria-labelledby="outcomes-heading"><div class="outcomes-header"><h2 id="outcomes-heading">Result snapshot</h2><p>Historical records, including Source plans</p></div><div class="outcome-list">__OUTCOME_BUTTONS__</div></section>
+      </section>
+      <section class="explorer-workspace" id="explorer-workspace" aria-label="Search and explore test evidence">
+        __EXPLORER_FRAGMENT__
+      </section>
+      <section id="original-review" class="original-review" aria-labelledby="original-review-heading">
+        <details id="original-plan-details">
+          <summary><div><p class="eyebrow">ORIGINAL REVIEW · 25 NOV 2026</p><h2 id="original-review-heading">Commercial_AIMT <span>Plan 297198</span></h2><p>Medusa1_FP10 · PI0080_Mono · 23 cases · 12 recorded configurations</p></div><span class="review-outcomes"><span class="status-chip status-passed">29 Passed</span><span class="status-chip status-blocked">11 Blocked</span><span class="status-chip status-failed">5 Failed</span></span></summary>
+          <div class="review-content"><div class="review-lead"><span>Lifecycle <strong>Completed</strong></span><span>Aggregate result <strong class="failed-text">Failed</strong></span><a href="https://atm/atm/#/Spaces/9/CoverageMapTestPlan/browse/%28list:folder//detail:testPlan%7C297198%7CManual%29" target="_blank" rel="noopener noreferrer">Open plan 297198 in ATM</a></div><div class="review-grid"><div><h3>Execution priorities</h3><ul><li><strong>BIOS update:</strong> all 6 results blocked; SWDEV-602589 is linked on all six.</li><li><strong>WinRE and recovery KVM:</strong> all 5 results blocked; linked to PLAT-212367.</li><li><strong>Failures:</strong> 4 power-control results and 1 DashCli TCR result failed.</li></ul></div><div><h3>Coverage and configuration</h3><ul><li>Requirement and coverage-map mappings are empty, so requirement coverage cannot be calculated.</li><li>3 passed results have different plan-tree and recorded execution configurations: Juniper assignments versus Plum records.</li><li>Defect references identify related tickets; current disposition and root cause require ticket review.</li></ul></div></div></div>
+        </details>
+      </section>
+      <footer class="page-footer"><span>AIM-T Coverage Explorer · ATM Space 9</span><span>Snapshot inventory, with links to source evidence.</span></footer>
+    </main>
+  </div>
+  <section id="aimt-ai-window" class="aimt-chat-window" role="dialog" aria-modal="false" aria-labelledby="aimt-ai-window-title">
+    <button id="aimt-ai-resize" class="aimt-chat-resize" type="button" aria-label="Resize AI chat window" aria-describedby="aimt-ai-resize-help" title="Drag to resize. Double-click to reset."></button>
+    <span id="aimt-ai-resize-help" class="sr-only">Drag the upper-left corner to resize. Arrow keys move this corner; hold Shift for larger steps. Press Home or double-click to reset the size.</span>
+    <header class="aimt-chat-header">
+      <div><span class="aimt-chat-eyebrow">COVERAGE ASSISTANT</span><h2 id="aimt-ai-window-title">Ask AI about ATM</h2></div>
+      <div class="aimt-chat-window-actions">
+        <button id="aimt-ai-minimize" class="aimt-chat-icon" type="button" aria-label="Minimize AI window" aria-controls="aimt-ai-window-body" aria-expanded="true">−</button>
+        <button id="aimt-ai-close" class="aimt-chat-icon" type="button" aria-label="Close AI window">×</button>
+      </div>
+    </header>
+    <div id="aimt-ai-window-body" class="aimt-chat-body">
+      <div id="aimt-ai-transcript" class="aimt-chat-transcript" role="log" aria-label="Conversation with the coverage assistant" aria-live="polite" aria-relevant="additions text" tabindex="0">
+        <p id="aimt-ai-welcome" class="aimt-chat-welcome">Ask about test coverage, hardware, releases, or outcomes. Your answer will appear here.</p>
+      </div>
+    </div>
+  </section>
+  <button id="aimt-ai-launcher" class="aimt-chat-launcher" type="button" aria-controls="aimt-ai-window" aria-expanded="true" aria-haspopup="dialog" hidden>Ask AI about ATM</button>
+  <script>
+  (() => {
+    const aiWindow=document.getElementById('aimt-ai-window');
+    const aiBody=document.getElementById('aimt-ai-window-body');
+    const aiMinimize=document.getElementById('aimt-ai-minimize');
+    const aiClose=document.getElementById('aimt-ai-close');
+    const aiLauncher=document.getElementById('aimt-ai-launcher');
+    const aiResize=document.getElementById('aimt-ai-resize');
+    const aiSection=document.querySelector('.aimt-ai-section');
+    const aiQuestion=document.getElementById('aimt-ai-question-9');
+    if(aiSection)aiBody.append(aiSection);
+    let aiWindowState='open';
+    function setAiWindowState(next,focusQuestion=false) {
+      aiWindowState=['open','minimized','closed'].includes(next)?next:'open';
+      aiWindow.hidden=aiWindowState==='closed';
+      aiBody.hidden=aiWindowState!=='open';
+      if(aiResize)aiResize.hidden=aiWindowState!=='open';
+      aiLauncher.hidden=aiWindowState!=='closed';
+      aiWindow.setAttribute('data-window-state',aiWindowState);
+      aiLauncher.setAttribute('aria-expanded',String(aiWindowState==='open'));
+      aiMinimize.setAttribute('aria-expanded',String(aiWindowState==='open'));
+      aiMinimize.setAttribute('aria-label',aiWindowState==='minimized'?'Restore AI window':'Minimize AI window');
+      aiMinimize.textContent=aiWindowState==='minimized'?'+':'−';
+      if(focusQuestion&&aiWindowState==='open')aiQuestion.focus();
+    }
+    aiMinimize.addEventListener('click',()=>{setAiWindowState(aiWindowState==='minimized'?'open':'minimized');aiMinimize.focus();});
+    aiClose.addEventListener('click',()=>{setAiWindowState('closed');aiLauncher.focus();});
+    aiLauncher.addEventListener('click',()=>setAiWindowState('open',true));
+    aiWindow.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();setAiWindowState('closed');aiLauncher.focus();}});
+    setAiWindowState('open');
+    if(aiResize){
+      const sizeStorageKey='aimt-chat-size-v1';
+      let preferredSize=null;
+      let resizeDrag=null;
+      function fitChatSize(size){
+        const inset=window.matchMedia('(max-width: 480px)').matches?12:24;
+        const maxWidth=Math.max(1,window.innerWidth-inset-12);
+        const maxHeight=Math.max(1,window.innerHeight-inset-12);
+        return {
+          width:Math.round(Math.min(maxWidth,Math.max(Math.min(320,maxWidth),size.width))),
+          height:Math.round(Math.min(maxHeight,Math.max(Math.min(360,maxHeight),size.height)))
+        };
+      }
+      function showChatSize(size){
+        const fitted=fitChatSize(size);
+        aiWindow.style.setProperty('--aimt-chat-width',fitted.width+'px');
+        aiWindow.style.setProperty('--aimt-chat-height',fitted.height+'px');
+        aiWindow.setAttribute('data-chat-sized','true');
+        return fitted;
+      }
+      function saveChatSize(){
+        try{if(preferredSize)window.localStorage?.setItem(sizeStorageKey,JSON.stringify(preferredSize));}catch(_){}
+      }
+      function resetChatSize(){
+        preferredSize=null;
+        aiWindow.style.removeProperty('--aimt-chat-width');
+        aiWindow.style.removeProperty('--aimt-chat-height');
+        aiWindow.removeAttribute('data-chat-sized');
+        try{window.localStorage?.removeItem(sizeStorageKey);}catch(_){}
+      }
+      function finishChatResize(event){
+        if(!resizeDrag||event.pointerId!==resizeDrag.pointerId)return;
+        resizeDrag=null;
+        aiWindow.classList.toggle('is-resizing',false);
+        try{aiResize.releasePointerCapture(event.pointerId);}catch(_){}
+        saveChatSize();
+      }
+      aiResize.addEventListener('pointerdown',event=>{
+        if(aiWindowState!=='open'||event.button!==0||event.isPrimary===false||resizeDrag)return;
+        event.preventDefault();
+        const rect=aiWindow.getBoundingClientRect();
+        resizeDrag={pointerId:event.pointerId,x:event.clientX,y:event.clientY,width:rect.width,height:rect.height};
+        aiWindow.classList.toggle('is-resizing',true);
+        aiResize.setPointerCapture(event.pointerId);
+      });
+      aiResize.addEventListener('pointermove',event=>{
+        if(!resizeDrag||event.pointerId!==resizeDrag.pointerId)return;
+        preferredSize=showChatSize({width:resizeDrag.width+resizeDrag.x-event.clientX,height:resizeDrag.height+resizeDrag.y-event.clientY});
+      });
+      for(const type of ['pointerup','pointercancel','lostpointercapture'])aiResize.addEventListener(type,finishChatResize);
+      aiResize.addEventListener('dblclick',resetChatSize);
+      aiResize.addEventListener('keydown',event=>{
+        if(aiWindowState!=='open')return;
+        if(event.key==='Home'){event.preventDefault();resetChatSize();return;}
+        const directions={ArrowLeft:[1,0],ArrowRight:[-1,0],ArrowUp:[0,1],ArrowDown:[0,-1]};
+        if(!Object.prototype.hasOwnProperty.call(directions,event.key))return;
+        event.preventDefault();
+        const rect=aiWindow.getBoundingClientRect();
+        const [width,height]=directions[event.key],step=event.shiftKey?40:10;
+        preferredSize=showChatSize({width:rect.width+width*step,height:rect.height+height*step});
+        saveChatSize();
+      });
+      window.addEventListener('resize',()=>{if(preferredSize)showChatSize(preferredSize);});
+      try{
+        const saved=JSON.parse(window.localStorage?.getItem(sizeStorageKey)||'null');
+        if(saved&&Number.isFinite(saved.width)&&saved.width>0&&Number.isFinite(saved.height)&&saved.height>0){
+          preferredSize={width:saved.width,height:saved.height};showChatSize(preferredSize);
+        }
+      }catch(_){}
+    }
+    const aiTranscript=document.getElementById('aimt-ai-transcript');
+    if(aiTranscript){
+      const aiHistory=[];
+      let inlinePending=false;
+      const aiHelp=document.getElementById('aimt-ai-help-9');
+      if(aiHelp)aiHelp.textContent='Ask a question to see the answer here, with links to the ATM evidence.';
+      const aiOpenPage=document.getElementById('aimt-ai-open-page-9');
+      if(aiOpenPage)aiOpenPage.hidden=true;
+      function scrollChat(){aiTranscript.scrollTop=aiTranscript.scrollHeight;}
+      function chatMessage(role,content,kind=''){
+        const welcome=document.getElementById('aimt-ai-welcome');
+        if(welcome)welcome.hidden=true;
+        const message=document.createElement('article');
+        message.className='aimt-chat-message aimt-chat-message-'+role+(kind?' is-'+kind:'');
+        message.setAttribute('aria-label',role==='user'?'Your question':kind==='error'?'Assistant error':'Assistant answer');
+        const label=document.createElement('p');label.className='aimt-chat-message-label';label.textContent=role==='user'?'You':'Coverage assistant';
+        const text=document.createElement('div');text.className='aimt-chat-message-text';text.textContent=content;
+        message.append(label,text);aiTranscript.append(message);scrollChat();
+        return {message,text};
+      }
+      function wlanValue(row){
+        return /(?:^| · )WLAN:\s*(.*?)(?= · [A-Za-z][A-Za-z ]*: |$)/i.exec(String(row.configuration||''))?.[1]||'';
+      }
+      function hardwarePattern(identifier){
+        return new RegExp('(^|[^A-Z0-9])'+identifier.replace(/([A-Z])(\d)/g,'$1[\\s_-]*$2')+'(?=$|[^A-Z0-9])','i');
+      }
+      function hardwareColumns(rows,question){
+        const candidates=[...new Set(rows.flatMap(row=>(wlanValue(row).match(/\b[A-Za-z][A-Za-z0-9]*\d[A-Za-z0-9]*\b/g)||[]).map(value=>value.toUpperCase())))];
+        const questions=[question,...aiHistory.filter(item=>item.role==='user').map(item=>item.content).reverse()];
+        for(const text of questions){
+          const matches=candidates.map(identifier=>({identifier,match:hardwarePattern(identifier).exec(String(text||''))})).filter(item=>item.match).sort((a,b)=>a.match.index-b.match.index);
+          if(matches.length)return matches.slice(0,4).map(item=>item.identifier);
+        }
+        return [];
+      }
+      function hardwareValue(row,identifier){
+        const wlan=wlanValue(row);
+        return wlan?(hardwarePattern(identifier).test(wlan)?'Yes':'No'):'Unknown';
+      }
+      function resultsCsv(rows,columns,snapshotDate){
+        function cell(value){
+          let text=String(value??'');
+          if(/^[\u0000-\u0020]*[=+\-@]/.test(text)||/^[\t\r\n]/.test(text))text="'"+text;
+          return '"'+text.replace(/"/g,'""')+'"';
+        }
+        const records=[['Test case ID','Test case','Project',...columns,'Result','Result ID','Release','Configuration','Defects','Execution date','Case URL','Result URL','Snapshot date'],
+          ...rows.map(row=>[row.caseId,row.name,row.project||'Unspecified',...columns.map(column=>hardwareValue(row,column)),row.status,row.id,row.release,row.configuration,Array.isArray(row.defects)?row.defects.join('; '):'',row.date,row.caseUrl,row.resultUrl,snapshotDate])];
+        return '\uFEFF'+records.map(record=>record.map(cell).join(',')).join('\r\n')+'\r\n';
+      }
+      function addResultDetails(message,data,question){
+        const rows=Array.isArray(data.caseResults)?data.caseResults.filter(row=>row&&Number.isSafeInteger(row.id)&&Number.isSafeInteger(row.caseId)).slice(0,200):[];
+        if(!rows.length)return;
+        const columns=hardwareColumns(rows,question);
+        const block=document.createElement('section');block.className='aimt-chat-result-block';
+        const heading=document.createElement('h3');heading.textContent='Test cases and results';
+        const toolbar=document.createElement('div');toolbar.className='aimt-chat-result-toolbar';
+        const exportButton=document.createElement('button');exportButton.type='button';exportButton.className='btn aimt-chat-export';exportButton.textContent='Export CSV';
+        const exportFeedback=document.createElement('p');exportFeedback.className='aimt-chat-export-feedback';exportFeedback.setAttribute('role','status');
+        exportButton.addEventListener('click',()=>{
+          try{
+            if(typeof window.Blob!=='function'||typeof window.URL?.createObjectURL!=='function')throw new Error('Download unavailable');
+            const blob=new window.Blob([resultsCsv(rows,columns,data.snapshotDate)],{type:'text/csv;charset=utf-8'});
+            const url=window.URL.createObjectURL(blob);
+            const link=document.createElement('a');link.href=url;link.hidden=true;
+            link.download=['atm-space9',...columns,'results',data.snapshotDate||'snapshot'].join('-').replace(/[^A-Za-z0-9_.-]/g,'-')+'.csv';
+            try{document.body.append(link);link.click();}finally{link.remove();window.setTimeout(()=>window.URL.revokeObjectURL(url),1000);}
+            exportFeedback.textContent='CSV download started: '+rows.length+' result records.';
+          }catch(_){exportFeedback.textContent='Could not start the download. Open the live dashboard in your browser and try again.';}
+        });
+        toolbar.append(heading,exportButton);
+        const count=document.createElement('p');count.className='aimt-chat-result-count';count.textContent=rows.length+' result records · '+new Set(rows.map(row=>row.caseId)).size+' test cases';
+        const statuses=new Map();
+        for(const row of rows){const status=String(row.status||'Unknown');statuses.set(status,(statuses.get(status)||0)+1);}
+        const colors=new Map([['Passed','passed'],['Failed','failed'],['Blocked','blocked'],['Defect','failed'],['Pending','pending'],['Not Started','pending'],['Cancelled','other'],['NotApplicable','other']]);
+        const label=status=>status==='NotApplicable'?'Not applicable':status;
+        const bar=document.createElement('div');bar.className='aimt-chat-result-chart';bar.setAttribute('role','img');
+        bar.setAttribute('aria-label',rows.length+' result records: '+Array.from(statuses,([status,total])=>total+' '+label(status)).join(', '));
+        const legend=document.createElement('div');legend.className='aimt-chat-result-legend';legend.setAttribute('aria-hidden','true');
+        for(const [status,total] of statuses){
+          const color=colors.get(status)||'other';
+          const segment=document.createElement('span');segment.className='aimt-chat-result-segment is-'+color;segment.setAttribute('style','flex-grow:'+total);segment.setAttribute('aria-hidden','true');bar.append(segment);
+          const item=document.createElement('span');item.className='aimt-chat-result-key is-'+color;item.textContent=total+' '+label(status);legend.append(item);
+        }
+        block.append(toolbar,count,exportFeedback,bar,legend);
+        const table=document.createElement('table');table.className='aimt-chat-result-table'+(columns.length?' has-hardware':'');
+        const caption=document.createElement('caption');caption.className='sr-only';caption.textContent='Test cases and execution outcomes for this answer';table.append(caption);
+        const head=document.createElement('thead');const header=document.createElement('tr');
+        for(const title of ['Test case','Project',...columns,'Result']){const cell=document.createElement('th');cell.setAttribute('scope','col');cell.textContent=title;if(title==='Project')cell.className='aimt-chat-project-cell';if(columns.includes(title)){cell.className='aimt-chat-hardware-cell';cell.setAttribute('aria-label',title+' in the recorded WLAN configuration');}header.append(cell);}
+        head.append(header);table.append(head);
+        function recordLink(text,value){
+          let url;try{url=new URL(value);}catch(_){}
+          const safe=url&&['https:','http:'].includes(url.protocol)&&!url.username&&!url.password;
+          const element=document.createElement(safe?'a':'span');element.textContent=text;
+          if(safe){element.href=url.href;element.target='_blank';element.rel='noopener noreferrer';}
+          return element;
+        }
+        const body=document.createElement('tbody');
+        for(const row of rows){
+          const line=document.createElement('tr');line.setAttribute('data-result-id',String(row.id));
+          const test=document.createElement('td');test.className='aimt-chat-case-cell';test.append(recordLink(row.caseId+' · '+String(row.name||'Unnamed test case'),row.caseUrl));
+          const scope=document.createElement('p');scope.className='aimt-chat-result-scope';scope.textContent=String(row.release||'');test.append(scope);
+          if(typeof row.configuration==='string'&&row.configuration){const details=document.createElement('details');const summary=document.createElement('summary');summary.textContent='Configuration';const config=document.createElement('p');config.textContent=row.configuration;details.append(summary,config);test.append(details);}
+          const result=document.createElement('td');const status=String(row.status||'Unknown');
+          const badge=document.createElement('span');badge.className='aimt-chat-result-badge is-'+(colors.get(status)||'other');badge.textContent=label(status);
+          const resultLink=recordLink('Result '+row.id,row.resultUrl);resultLink.className='aimt-chat-result-id';result.append(badge,resultLink);
+          if(Array.isArray(row.defects)&&row.defects.length){const defects=document.createElement('p');defects.className='aimt-chat-result-defects';defects.textContent=row.defects.join(', ');result.append(defects);}
+          const project=document.createElement('td');project.className='aimt-chat-project-cell';project.textContent=String(row.project||'Unspecified');
+          line.append(test,project);
+          for(const column of columns){const value=document.createElement('td');value.className='aimt-chat-hardware-cell';value.textContent=hardwareValue(row,column);line.append(value);}
+          line.append(result);body.append(line);
+        }
+        table.append(body);const tableScroll=document.createElement('div');tableScroll.className='aimt-chat-table-scroll';tableScroll.append(table);block.append(tableScroll);
+        if(data.moreResults===true){const note=document.createElement('p');note.className='aimt-chat-result-count';note.textContent='Showing selected records. Use the main results table to explore the full list.';block.append(note);}
+        message.append(block);
+      }
+      function addAnswerDetails(message,data,question){
+        addResultDetails(message,data,question);
+        const sources=Array.isArray(data.sources)?data.sources.slice(0,12):[];
+        const links=[];
+        for(const source of sources){
+          if(!source||typeof source.url!=='string')continue;
+          let url;try{url=new URL(source.url);}catch(_){continue;}
+          if(!['https:','http:'].includes(url.protocol)||url.username||url.password)continue;
+          const item=document.createElement('li');const link=document.createElement('a');
+          link.href=url.href;link.target='_blank';link.rel='noopener noreferrer';link.textContent=typeof source.label==='string'?source.label:'View ATM evidence';
+          item.append(link);links.push(item);
+        }
+        if(links.length){const heading=document.createElement('p');heading.className='aimt-chat-sources-heading';heading.textContent='Source evidence';const list=document.createElement('ul');list.className='aimt-chat-sources';list.append(...links);message.append(heading,list);}
+        const details=[];
+        if(typeof data.snapshotDate==='string'&&data.snapshotDate)details.push('Snapshot: '+data.snapshotDate);
+        if(typeof data.provider==='string'&&data.provider)details.push('AI: '+data.provider);
+        if(details.length){const meta=document.createElement('p');meta.className='aimt-chat-message-meta';meta.textContent=details.join(' · ');message.append(meta);}
+      }
+      window.aimtInlineChat=async({question,context}={})=>{
+        if(inlinePending){const error=new Error('An answer is already being prepared.');error.handledInline=true;throw error;}
+        if(typeof question!=='string'||!question.trim()||question.length>2000)throw new Error('Enter a question of up to 2,000 characters.');
+        inlinePending=true;
+        setAiWindowState('open');
+        chatMessage('user',question);
+        const pending=chatMessage('assistant','Looking through the ATM evidence…','thinking');
+        aiTranscript.setAttribute('aria-busy','true');
+        const controller=typeof AbortController==='function'?new AbortController():null;
+        let timeout;
+        try{
+          if(window.location?.protocol==='file:'||!['127.0.0.1','localhost'].includes(window.location?.hostname)){
+            pending.text.textContent='Open the live dashboard to ask a question. Your question has stayed in this window.';
+            const link=document.createElement('a');link.className='aimt-chat-live-link';link.href='http://127.0.0.1:8779/';link.target='_blank';link.rel='noopener noreferrer';link.textContent='Open live dashboard';pending.message.append(link);
+            const error=new Error('Open the live dashboard to use the assistant.');error.handledInline=true;throw error;
+          }
+          if(typeof window.fetch!=='function')throw new Error('This browser cannot contact the AI service.');
+          const data=await Promise.race([
+            (async()=>{
+              const response=await window.fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json','X-Requested-With':'AIM-TCoverage'},body:JSON.stringify({question,history:aiHistory.slice(-6),filters:context&&typeof context==='object'?context:{}}),cache:'no-store',...(controller?{signal:controller.signal}:{})});
+              let value;try{value=await response.json();}catch(_){throw new Error('The AI service returned an invalid response. Please try again.');}
+              if(!response.ok)throw new Error(typeof value?.message==='string'?value.message:typeof value?.error==='string'?value.error:'The AI service could not answer this question. Please try again.');
+              if(!value||typeof value.answer!=='string'||!value.answer.trim())throw new Error('The AI service did not return an answer. Please try again.');
+              return value;
+            })(),
+            new Promise((_,reject)=>{timeout=window.setTimeout(()=>{controller?.abort();reject(new Error('The AI service is taking too long. Please try again.'));},120000);})
+          ]);
+          pending.message.className='aimt-chat-message aimt-chat-message-assistant';
+          pending.text.textContent=data.answer;
+          addAnswerDetails(pending.message,data,question);
+          aiHistory.push({role:'user',content:question},{role:'assistant',content:data.answer.slice(0,12000)});
+          if(aiHistory.length>6)aiHistory.splice(0,aiHistory.length-6);
+          scrollChat();
+          return data;
+        }catch(caught){
+          const error=caught&&typeof caught==='object'&&typeof caught.message==='string'?caught:new Error('The AI service could not answer this question. Please try again.');
+          pending.message.className='aimt-chat-message aimt-chat-message-assistant is-error';
+          pending.message.setAttribute('aria-label','Assistant error');
+          if(!error.handledInline)pending.text.textContent=error.message||'The AI service could not answer this question. Please try again.';
+          error.handledInline=true;
+          scrollChat();
+          throw error;
+        }finally{
+          if(timeout!==undefined)window.clearTimeout(timeout);
+          aiTranscript.setAttribute('aria-busy','false');
+          inlinePending=false;
+        }
+      };
+      if(globalThis.__AIMT_INLINE_CHAT_TEST__)globalThis.__AIMT_INLINE_CHAT_MODEL__={history:()=>aiHistory.map(message=>({...message})),pending:()=>inlinePending};
+    }
+    const navItems = Array.from(document.querySelectorAll('[data-nav]'));
+    function markActive(key) { for (const item of navItems) { const selected=item.dataset.nav===key;item.classList.toggle('is-active',selected);if(selected)item.setAttribute('aria-current','location');else item.removeAttribute('aria-current'); } }
+    for (const link of navItems) link.addEventListener('click', event => {
+      if(link.dataset.nav==='ai'){event.preventDefault();setAiWindowState('open',true);}
+      if (link.dataset.viewTarget) { const select=document.getElementById('aimt-view-9');select.value=link.dataset.viewTarget;select.dispatchEvent(new Event('change',{bubbles:true})); }
+      if (link.dataset.openDetails) document.getElementById(link.dataset.openDetails).open=true;
+      markActive(link.dataset.nav);
+    });
+    document.getElementById('aimt-view-9').addEventListener('change', event=>markActive(event.target.value));
+    for(const button of document.querySelectorAll('[data-outcome-filter]')) button.addEventListener('click',()=>{
+      const view=document.getElementById('aimt-view-9');view.value='results';view.dispatchEvent(new Event('change',{bubbles:true}));
+      const select=document.getElementById('aimt-results-status-9');select.value=button.dataset.outcomeFilter;select.dispatchEvent(new Event('change',{bubbles:true}));
+      document.getElementById('aimt-results-panel-9').scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});
+      markActive('results');
+    });
+    const refreshButton=document.getElementById('aimt-refresh-button');
+    const refreshStatus=document.getElementById('aimt-refresh-status');
+    if(refreshButton&&refreshStatus){
+      const refreshStorageKey='aimt-refresh-ui-v1';
+      const refreshFields={results:['search','project','release','plan','status'],definitions:['search','status','tool','feature']};
+      let refreshPending=false;
+      let initialRefresh=null;
+      function setRefreshStatus(message,isError=false){refreshStatus.textContent=message;refreshStatus.classList.toggle('is-error',isError);}
+      function captureUi(){
+        const saved={view:document.getElementById('aimt-view-9').value,question:aiQuestion.value,windowState:aiWindowState};
+        for(const [kind,keys] of Object.entries(refreshFields))saved[kind]=Object.fromEntries(keys.map(key=>[key,document.getElementById('aimt-'+kind+'-'+key+'-9')?.value||'']));
+        return saved;
+      }
+      function restoreUi(){
+        let saved;
+        try{const raw=window.sessionStorage?.getItem(refreshStorageKey);if(!raw)return;window.sessionStorage.removeItem(refreshStorageKey);saved=JSON.parse(raw);}catch(_){return;}
+        if(!saved||typeof saved!=='object')return;
+        const view=document.getElementById('aimt-view-9');view.value=saved.view==='definitions'?'definitions':'results';view.dispatchEvent(new Event('change',{bubbles:true}));
+        for(const [kind,keys] of Object.entries(refreshFields))for(const key of keys){
+          const control=document.getElementById('aimt-'+kind+'-'+key+'-9');
+          if(!control||typeof saved[kind]?.[key]!=='string')continue;
+          const value=saved[kind][key].slice(0,300);
+          control.value=control.options&&!Array.from(control.options).some(option=>option.value===value)?'':value;
+          control.dispatchEvent(new Event(key==='search'?'input':'change',{bubbles:true}));
+        }
+        if(typeof saved.question==='string')aiQuestion.value=saved.question.slice(0,2000);
+        setAiWindowState(['open','minimized','closed'].includes(saved.windowState)?saved.windowState:'open');
+      }
+      async function requestRefreshStatus(url,options){
+        const controller=typeof AbortController==='function'?new AbortController():null;
+        let timeout;
+        try{return await Promise.race([
+          (async()=>{
+            const response=await window.fetch(url,{...options,...(controller?{signal:controller.signal}:{})});
+            let data;try{data=await response.json();}catch(_){throw new Error('The local refresh service returned an invalid response.');}
+            if(!response.ok)throw new Error(typeof data.message==='string'?data.message:typeof data.error==='string'?data.error:'Refresh request failed (HTTP '+response.status+').');
+            if(!data||!['idle','refreshing','complete','error'].includes(data.state))throw new Error('The local refresh service returned an invalid status.');
+            return data;
+          })(),
+          new Promise((_,reject)=>{timeout=window.setTimeout(()=>{controller?.abort();reject(new Error('The local refresh service did not respond. Please retry Refresh.'));},30000);})
+        ]);}finally{window.clearTimeout(timeout);}
+      }
+      async function refreshData(){
+        if(refreshPending)return;
+        if(window.location?.protocol==='file:'){window.location.assign('http://127.0.0.1:8779/?refresh=1');return;}
+        if(!['127.0.0.1','localhost'].includes(window.location?.hostname)){setRefreshStatus('Open the local dashboard to fetch current ATM data.',true);return;}
+        if(typeof window.fetch!=='function'){setRefreshStatus('This browser cannot contact the local refresh service.',true);return;}
+        refreshPending=true;refreshButton.disabled=true;refreshButton.textContent='Refreshing…';refreshButton.setAttribute('aria-busy','true');
+        setRefreshStatus('Connecting to ATM…');
+        try{
+          let status=await requestRefreshStatus('/api/refresh',{method:'POST',headers:{'Content-Type':'application/json','X-Requested-With':'AIM-TCoverage'},body:'{}',cache:'no-store'});
+          const deadline=Date.now()+900000;
+          while(status.state==='refreshing'){
+            if(Date.now()>=deadline)throw new Error('Refresh is still running. Try Refresh again shortly to check its progress.');
+            setRefreshStatus(status.message||'Fetching the latest ATM data…');
+            await new Promise(resolve=>window.setTimeout(resolve,1500));
+            status=await requestRefreshStatus('/api/status',{cache:'no-store'});
+          }
+          if(status.state!=='complete')throw new Error(status.message||status.error||'Refresh did not complete. The previous snapshot is still available.');
+          setRefreshStatus((status.message||'ATM data updated.')+' Loading the new snapshot…');
+          try{window.sessionStorage?.setItem(refreshStorageKey,JSON.stringify(captureUi()));}catch(_){}
+          window.location.reload();
+        }catch(error){setRefreshStatus(error.message||'Cannot reach the local ATM refresh service. Please retry.',true);}
+        finally{refreshPending=false;refreshButton.disabled=false;refreshButton.textContent='Refresh';refreshButton.setAttribute('aria-busy','false');}
+      }
+      restoreUi();
+      try{
+        const metadata=JSON.parse(document.getElementById('aimt-refresh-metadata-9')?.textContent||'{}');
+        setRefreshStatus(metadata.refreshedAt?'Updated '+new Date(metadata.refreshedAt).toLocaleString('en-GB',{timeZone:'Asia/Shanghai'}):'Snapshot '+(metadata.snapshotDate||'25 Nov 2026'));
+      }catch(_){setRefreshStatus('Saved snapshot');}
+      refreshButton.addEventListener('click',refreshData);
+      if(typeof URLSearchParams!=='undefined'&&window.location?.protocol!=='file:'){
+        const params=new URLSearchParams(window.location?.search||'');
+        if(params.get('refresh')==='1'){
+          params.delete('refresh');const remaining=params.toString();
+          window.history?.replaceState(null,'',(window.location.pathname||'/')+(remaining?'?'+remaining:'')+(window.location.hash||''));
+          initialRefresh=refreshData();
+        }
+      }
+      if(globalThis.__AIMT_REFRESH_TEST__)globalThis.__AIMT_REFRESH_MODEL__={refreshData,captureUi,restoreUi,pending:()=>refreshPending,initialRefresh};
+    }
+    if(globalThis.__AIMT_DASHBOARD_TEST__)globalThis.__AIMT_CHAT_WINDOW_TEST__={setAiWindowState,state:()=>aiWindowState};
+  })();
+  </script>
+</body>
+</html>

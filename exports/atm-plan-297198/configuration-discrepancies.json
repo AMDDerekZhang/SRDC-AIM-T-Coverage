@@ -1,0 +1,83 @@
+[
+  {
+    "resultId": 9685045,
+    "taskId": 8786892,
+    "assignedConfiguration": {
+      "id": 163139,
+      "elements": {
+        "CPU": "MDS1 28W FP10 F7 Mono B0",
+        "Memory": "Hynix LPCAMM 8533 64G",
+        "Motherboard": "Juniper LPCAMM",
+        "NIC": "Realtek RTL8111",
+        "Operating System": "Windows 11 26H1 latest",
+        "SiteLocation": "Shanghai"
+      },
+      "group": "SysValDev"
+    },
+    "recordedConfiguration": {
+      "id": 162907,
+      "elements": {
+        "CPU": "MDS1 28W FP10 F7 Mono B0",
+        "Motherboard": "Plum LP5",
+        "NIC": "Realtek RTL8111",
+        "Operating System": "Windows 11 26H1 latest",
+        "SiteLocation": "Shanghai"
+      }
+    },
+    "status": "Passed"
+  },
+  {
+    "resultId": 9685178,
+    "taskId": 8786894,
+    "assignedConfiguration": {
+      "id": 163140,
+      "elements": {
+        "CPU": "MDS1 28W FP10 F9 Mono B0",
+        "Memory": "Hynix LPCAMM 8533 64G",
+        "Motherboard": "Juniper LPCAMM",
+        "NIC": "Realtek RTL8125BP",
+        "Operating System": "Windows 11 26H1 latest",
+        "SiteLocation": "Shanghai"
+      },
+      "group": "SysValDev"
+    },
+    "recordedConfiguration": {
+      "id": 162909,
+      "elements": {
+        "CPU": "MDS1 28W FP10 F9 Mono B0",
+        "Motherboard": "Plum LP5",
+        "NIC": "Realtek RTL8125BP",
+        "Operating System": "Windows 11 26H1 latest",
+        "SiteLocation": "Shanghai"
+      }
+    },
+    "status": "Passed"
+  },
+  {
+    "resultId": 9685179,
+    "taskId": 8786895,
+    "assignedConfiguration": {
+      "id": 163140,
+      "elements": {
+        "CPU": "MDS1 28W FP10 F9 Mono B0",
+        "Memory": "Hynix LPCAMM 8533 64G",
+        "Motherboard": "Juniper LPCAMM",
+        "NIC": "Realtek RTL8125BP",
+        "Operating System": "Windows 11 26H1 latest",
+        "SiteLocation": "Shanghai"
+      },
+      "group": "SysValDev"
+    },
+    "recordedConfiguration": {
+      "id": 162909,
+      "elements": {
+        "CPU": "MDS1 28W FP10 F9 Mono B0",
+        "Motherboard": "Plum LP5",
+        "NIC": "Realtek RTL8125BP",
+        "Operating System": "Windows 11 26H1 latest",
+        "SiteLocation": "Shanghai"
+      }
+    },
+    "status": "Passed"
+  }
+]

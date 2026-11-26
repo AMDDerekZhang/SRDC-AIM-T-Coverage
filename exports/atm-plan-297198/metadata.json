@@ -1,0 +1,16 @@
+{
+  "testPlanId": 297198,
+  "spaceId": 9,
+  "name": "Commercial_AIMT",
+  "sourceUrl": "https://atm/atm/#/Spaces/9/CoverageMapTestPlan/browse/(list:folder//detail:testPlan%7C297198%7CManual)",
+  "retrievedAt": "2026-11-25T16:07:46.410759+08:00",
+  "note": "Exact case version/revision pairs referenced by the plan; repeated cases across configurations remain separate in tasks.json. No ATM records were modified.",
+  "uniqueTestCases": 23,
+  "caseRevisionPairs": 26,
+  "taskCount": 45,
+  "resultCount": 45,
+  "recordedConfigurations": 12,
+  "configurationMismatchCount": 3,
+  "caseStepCountAcrossRevisions": 110,
+  "configurationProvenance": "tasks.json retains the current plan-tree assignedConfiguration and the execution-record recordedResultConfiguration. Use results.json for recorded execution configurations."
+}
