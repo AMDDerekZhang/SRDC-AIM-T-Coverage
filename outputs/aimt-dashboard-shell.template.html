@@ -42,23 +42,23 @@
       <footer class="page-footer"><span>AIM-T Coverage Explorer · ATM Spaces 9 and 203</span><span>Snapshot __SNAPSHOT_LONG_DATE__ · Links to source evidence.</span></footer>
     </main>
   </div>
-  <section id="aimt-ai-window" class="aimt-chat-window" role="dialog" aria-modal="false" aria-labelledby="aimt-ai-window-title">
-    <button id="aimt-ai-resize" class="aimt-chat-resize" type="button" aria-label="Resize AI chat window" aria-describedby="aimt-ai-resize-help" title="Drag to resize. Double-click to reset."></button>
+  <section id="aimt-ai-window" class="aimt-chat-window" data-window-state="minimized" role="dialog" aria-modal="false" aria-labelledby="aimt-ai-window-title">
+    <button id="aimt-ai-resize" hidden class="aimt-chat-resize" type="button" aria-label="Resize AI chat window" aria-describedby="aimt-ai-resize-help" title="Drag to resize. Double-click to reset."></button>
     <span id="aimt-ai-resize-help" class="sr-only">Drag the upper-left corner to resize. Arrow keys move this corner; hold Shift for larger steps. Press Home or double-click to reset the size.</span>
     <header class="aimt-chat-header">
-      <div><span class="aimt-chat-eyebrow">COVERAGE ASSISTANT</span><h2 id="aimt-ai-window-title">Ask AI about ATM</h2></div>
+      <div><span class="aimt-chat-eyebrow">COVERAGE ASSISTANT</span><h2 id="aimt-ai-window-title">ASK ME</h2></div>
       <div class="aimt-chat-window-actions">
         <button id="aimt-ai-minimize" class="aimt-chat-icon" type="button" aria-label="Minimize AI window" aria-controls="aimt-ai-window-body" aria-expanded="true">−</button>
         <button id="aimt-ai-close" class="aimt-chat-icon" type="button" aria-label="Close AI window">×</button>
       </div>
     </header>
-    <div id="aimt-ai-window-body" class="aimt-chat-body">
+    <div id="aimt-ai-window-body" hidden class="aimt-chat-body">
       <div id="aimt-ai-transcript" class="aimt-chat-transcript" role="log" aria-label="Conversation with the coverage assistant" aria-live="polite" aria-relevant="additions text" tabindex="0">
         <p id="aimt-ai-welcome" class="aimt-chat-welcome">Ask about test coverage, hardware, releases, or outcomes. Your answer will appear here.</p>
       </div>
     </div>
   </section>
-  <button id="aimt-ai-launcher" class="aimt-chat-launcher" type="button" aria-controls="aimt-ai-window" aria-expanded="true" aria-haspopup="dialog" hidden>Ask AI about ATM</button>
+  <button id="aimt-ai-launcher" class="aimt-chat-launcher" type="button" aria-controls="aimt-ai-window" aria-expanded="false" aria-haspopup="dialog" hidden>ASK ME</button>
   <script>
   (() => {
     const aiWindow=document.getElementById('aimt-ai-window');
@@ -70,7 +70,7 @@
     const aiSection=document.querySelector('.aimt-ai-section');
     const aiQuestion=document.getElementById('aimt-ai-question-9');
     if(aiSection)aiBody.append(aiSection);
-    let aiWindowState='open';
+    let aiWindowState='minimized';
     function setAiWindowState(next,focusQuestion=false) {
       aiWindowState=['open','minimized','closed'].includes(next)?next:'open';
       aiWindow.hidden=aiWindowState==='closed';
@@ -86,9 +86,12 @@
     }
     aiMinimize.addEventListener('click',()=>{setAiWindowState(aiWindowState==='minimized'?'open':'minimized');aiMinimize.focus();});
     aiClose.addEventListener('click',()=>{setAiWindowState('closed');aiLauncher.focus();});
+    aiWindow.addEventListener('click',event=>{
+      if(aiWindowState==='minimized'&&!event.target.closest('button'))setAiWindowState('open',true);
+    });
     aiLauncher.addEventListener('click',()=>setAiWindowState('open',true));
     aiWindow.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();setAiWindowState('closed');aiLauncher.focus();}});
-    setAiWindowState('open');
+    setAiWindowState('minimized');
     if(aiResize){
       const sizeStorageKey='aimt-chat-size-v1';
       let preferredSize=null;
@@ -374,7 +377,7 @@
           control.dispatchEvent(new Event(key==='search'?'input':'change',{bubbles:true}));
         }
         if(typeof saved.question==='string')aiQuestion.value=saved.question.slice(0,2000);
-        setAiWindowState(['open','minimized','closed'].includes(saved.windowState)?saved.windowState:'open');
+        setAiWindowState(['open','minimized','closed'].includes(saved.windowState)?saved.windowState:'minimized');
       }
       async function requestRefreshStatus(url,options){
         const controller=typeof AbortController==='function'?new AbortController():null;

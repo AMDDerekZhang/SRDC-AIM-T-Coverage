@@ -301,6 +301,10 @@ body.aimt-standalone #aimt-space9-explorer { gap:19px; }
 .aimt-standalone .aimt-col-space { width:95px; }
 .aimt-chat-result-table .aimt-chat-space-cell { min-width:60px;text-align:center; }
 .workspace-space-links { display:flex;align-items:center;flex-wrap:wrap;gap:8px; }
+
+/* Keep the minimized assistant compact, including after a manual resize. */
+.aimt-chat-window[data-window-state="minimized"] { width:25vw;min-width:min(220px,calc(100vw - 36px));cursor:pointer; }
+.aimt-chat-window[data-window-state="minimized"] #aimt-ai-minimize { display:none; }
 </style>
 <script id="aimt-refresh-metadata-9" type="application/json">{"schemaVersion":2,"spaceIds":[9,203],"spaces":[{"spaceId":9,"resultCount":1137,"definitionVersionCount":573,"caseCount":570,"planCount":189,"statuses":{"Passed":559,"Cancelled":259,"Failed":142,"Pending":20,"Not Started":37,"Blocked":32,"NotApplicable":87,"Defect":1}},{"spaceId":203,"resultCount":401,"definitionVersionCount":573,"caseCount":570,"planCount":27,"statuses":{"Passed":99,"Not Started":133,"Cancelled":87,"Failed":65,"NotApplicable":14,"Blocked":3}}],"refreshedAt":"2026-11-26T14:52:17+08:00","snapshotDate":"2026-11-26","resultCount":1538,"definitionVersionCount":573,"caseCount":570,"planCount":216,"namedProjectCount":41,"unspecifiedProjectRecords":44,"statuses":{"Passed":658,"Cancelled":346,"Not Started":170,"Failed":207,"Pending":20,"NotApplicable":101,"Blocked":35,"Defect":1},"queries":{"space-9/results-manual-name":{"declaredCount":1137,"baseCount":1137,"fetchedCount":1137,"pages":12,"requests":12,"attempts":1,"selectedCount":1137},"space-9/results-manual-tag":{"declaredCount":1113,"baseCount":1113,"fetchedCount":1113,"pages":12,"requests":12,"attempts":1,"selectedCount":1113},"space-9/results-automated-name":{"declaredCount":0,"baseCount":0,"fetchedCount":0,"pages":1,"requests":1,"attempts":1,"selectedCount":0},"space-9/results-automated-tag":{"declaredCount":0,"baseCount":0,"fetchedCount":0,"pages":1,"requests":1,"attempts":1,"selectedCount":0},"space-9/cases-manual-name":{"declaredCount":627,"baseCount":624,"fetchedCount":627,"pages":7,"requests":7,"attempts":1,"selectedCount":573},"space-9/cases-manual-tag":{"declaredCount":43,"baseCount":43,"fetchedCount":43,"pages":1,"requests":1,"attempts":1,"selectedCount":43},"space-9/cases-automated-name":{"declaredCount":0,"baseCount":0,"fetchedCount":0,"pages":1,"requests":1,"attempts":1,"selectedCount":0},"space-9/cases-automated-tag":{"declaredCount":0,"baseCount":0,"fetchedCount":0,"pages":1,"requests":1,"attempts":1,"selectedCount":0},"space-203/results-manual-name":{"declaredCount":401,"baseCount":401,"fetchedCount":401,"pages":5,"requests":5,"attempts":1,"selectedCount":401},"space-203/results-manual-tag":{"declaredCount":388,"baseCount":388,"fetchedCount":388,"pages":4,"requests":4,"attempts":1,"selectedCount":388},"space-203/results-automated-name":{"declaredCount":0,"baseCount":0,"fetchedCount":0,"pages":1,"requests":1,"attempts":1,"selectedCount":0},"space-203/results-automated-tag":{"declaredCount":0,"baseCount":0,"fetchedCount":0,"pages":1,"requests":1,"attempts":1,"selectedCount":0},"space-203/cases-manual-name":{"declaredCount":627,"baseCount":624,"fetchedCount":627,"pages":7,"requests":7,"attempts":1,"selectedCount":573},"space-203/cases-manual-tag":{"declaredCount":43,"baseCount":43,"fetchedCount":43,"pages":1,"requests":1,"attempts":1,"selectedCount":43},"space-203/cases-automated-name":{"declaredCount":0,"baseCount":0,"fetchedCount":0,"pages":1,"requests":1,"attempts":1,"selectedCount":0},"space-203/cases-automated-tag":{"declaredCount":0,"baseCount":0,"fetchedCount":0,"pages":1,"requests":1,"attempts":1,"selectedCount":0}}}</script>
 </head>
@@ -338,8 +342,8 @@ body.aimt-standalone #aimt-space9-explorer { gap:19px; }
     #aimt-space9-explorer .aimt-table-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: calc(var(--font-size-base) * 0.5); }
     #aimt-space9-explorer .aimt-config-full { white-space: pre-wrap; overflow-wrap: anywhere; }
   </style>
-  <section class="aimt-panel aimt-ai-section" aria-label="Ask AI about ATM">
-    <h2 class="aimt-section-title">Ask AI about ATM</h2>
+  <section class="aimt-panel aimt-ai-section" aria-label="ASK ME">
+    <h2 class="aimt-section-title">ASK ME</h2>
     <form id="aimt-ai-form-9" class="aimt-ai-form" novalidate>
       <label class="form-label aimt-ai-question-label" for="aimt-ai-question-9">Your question
         <textarea id="aimt-ai-question-9" class="form-control" rows="3" maxlength="2000" placeholder="Tell me whether we have tested RZ616 on Medusa PI085" aria-describedby="aimt-ai-help-9 aimt-ai-error-9"></textarea>
@@ -621,7 +625,7 @@ body.aimt-standalone #aimt-space9-explorer { gap:19px; }
         await window.aimtInlineChat({question:rawQuestion,context:{activeView:state.view,results:{...state.results},definitions:{...state.definitions}}});
         aiFeedback.textContent='Answered in this window.';
       }else{
-        await window.openai.sendFollowUpMessage({prompt:buildAiPrompt(rawQuestion),title:'Ask AI about ATM testing'});
+        await window.openai.sendFollowUpMessage({prompt:buildAiPrompt(rawQuestion),title:'ASK ME testing'});
         aiFeedback.textContent='Question sent to ChatGPT. Continue the conversation beside this page.';
       }
     } catch (error) {
@@ -655,23 +659,23 @@ body.aimt-standalone #aimt-space9-explorer { gap:19px; }
       <footer class="page-footer"><span>AIM-T Coverage Explorer · ATM Spaces 9 and 203</span><span>Snapshot 26 November 2026 · Links to source evidence.</span></footer>
     </main>
   </div>
-  <section id="aimt-ai-window" class="aimt-chat-window" role="dialog" aria-modal="false" aria-labelledby="aimt-ai-window-title">
-    <button id="aimt-ai-resize" class="aimt-chat-resize" type="button" aria-label="Resize AI chat window" aria-describedby="aimt-ai-resize-help" title="Drag to resize. Double-click to reset."></button>
+  <section id="aimt-ai-window" class="aimt-chat-window" data-window-state="minimized" role="dialog" aria-modal="false" aria-labelledby="aimt-ai-window-title">
+    <button id="aimt-ai-resize" hidden class="aimt-chat-resize" type="button" aria-label="Resize AI chat window" aria-describedby="aimt-ai-resize-help" title="Drag to resize. Double-click to reset."></button>
     <span id="aimt-ai-resize-help" class="sr-only">Drag the upper-left corner to resize. Arrow keys move this corner; hold Shift for larger steps. Press Home or double-click to reset the size.</span>
     <header class="aimt-chat-header">
-      <div><span class="aimt-chat-eyebrow">COVERAGE ASSISTANT</span><h2 id="aimt-ai-window-title">Ask AI about ATM</h2></div>
+      <div><span class="aimt-chat-eyebrow">COVERAGE ASSISTANT</span><h2 id="aimt-ai-window-title">ASK ME</h2></div>
       <div class="aimt-chat-window-actions">
         <button id="aimt-ai-minimize" class="aimt-chat-icon" type="button" aria-label="Minimize AI window" aria-controls="aimt-ai-window-body" aria-expanded="true">−</button>
         <button id="aimt-ai-close" class="aimt-chat-icon" type="button" aria-label="Close AI window">×</button>
       </div>
     </header>
-    <div id="aimt-ai-window-body" class="aimt-chat-body">
+    <div id="aimt-ai-window-body" hidden class="aimt-chat-body">
       <div id="aimt-ai-transcript" class="aimt-chat-transcript" role="log" aria-label="Conversation with the coverage assistant" aria-live="polite" aria-relevant="additions text" tabindex="0">
         <p id="aimt-ai-welcome" class="aimt-chat-welcome">Ask about test coverage, hardware, releases, or outcomes. Your answer will appear here.</p>
       </div>
     </div>
   </section>
-  <button id="aimt-ai-launcher" class="aimt-chat-launcher" type="button" aria-controls="aimt-ai-window" aria-expanded="true" aria-haspopup="dialog" hidden>Ask AI about ATM</button>
+  <button id="aimt-ai-launcher" class="aimt-chat-launcher" type="button" aria-controls="aimt-ai-window" aria-expanded="false" aria-haspopup="dialog" hidden>ASK ME</button>
   <script>
   (() => {
     const aiWindow=document.getElementById('aimt-ai-window');
@@ -683,7 +687,7 @@ body.aimt-standalone #aimt-space9-explorer { gap:19px; }
     const aiSection=document.querySelector('.aimt-ai-section');
     const aiQuestion=document.getElementById('aimt-ai-question-9');
     if(aiSection)aiBody.append(aiSection);
-    let aiWindowState='open';
+    let aiWindowState='minimized';
     function setAiWindowState(next,focusQuestion=false) {
       aiWindowState=['open','minimized','closed'].includes(next)?next:'open';
       aiWindow.hidden=aiWindowState==='closed';
@@ -699,9 +703,12 @@ body.aimt-standalone #aimt-space9-explorer { gap:19px; }
     }
     aiMinimize.addEventListener('click',()=>{setAiWindowState(aiWindowState==='minimized'?'open':'minimized');aiMinimize.focus();});
     aiClose.addEventListener('click',()=>{setAiWindowState('closed');aiLauncher.focus();});
+    aiWindow.addEventListener('click',event=>{
+      if(aiWindowState==='minimized'&&!event.target.closest('button'))setAiWindowState('open',true);
+    });
     aiLauncher.addEventListener('click',()=>setAiWindowState('open',true));
     aiWindow.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();setAiWindowState('closed');aiLauncher.focus();}});
-    setAiWindowState('open');
+    setAiWindowState('minimized');
     if(aiResize){
       const sizeStorageKey='aimt-chat-size-v1';
       let preferredSize=null;
@@ -987,7 +994,7 @@ body.aimt-standalone #aimt-space9-explorer { gap:19px; }
           control.dispatchEvent(new Event(key==='search'?'input':'change',{bubbles:true}));
         }
         if(typeof saved.question==='string')aiQuestion.value=saved.question.slice(0,2000);
-        setAiWindowState(['open','minimized','closed'].includes(saved.windowState)?saved.windowState:'open');
+        setAiWindowState(['open','minimized','closed'].includes(saved.windowState)?saved.windowState:'minimized');
       }
       async function requestRefreshStatus(url,options){
         const controller=typeof AbortController==='function'?new AbortController():null;

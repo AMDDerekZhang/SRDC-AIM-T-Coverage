@@ -294,3 +294,7 @@ body.aimt-standalone #aimt-space9-explorer { gap:19px; }
 .aimt-standalone .aimt-col-space { width:95px; }
 .aimt-chat-result-table .aimt-chat-space-cell { min-width:60px;text-align:center; }
 .workspace-space-links { display:flex;align-items:center;flex-wrap:wrap;gap:8px; }
+
+/* Keep the minimized assistant compact, including after a manual resize. */
+.aimt-chat-window[data-window-state="minimized"] { width:25vw;min-width:min(220px,calc(100vw - 36px));cursor:pointer; }
+.aimt-chat-window[data-window-state="minimized"] #aimt-ai-minimize { display:none; }
