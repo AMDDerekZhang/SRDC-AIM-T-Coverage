@@ -134,6 +134,38 @@ class SnapshotTests(unittest.TestCase):
         self.assertNotIn("attacker", json.dumps(response))
         self.assertIn("%7C77%7CManual", response["sources"][0]["url"])
 
+    def test_release_breakdown_uses_complete_scoped_groups_even_with_partial_detail(self):
+        rows = [{**self.rows[0], "id": i, "release": "PI1000_MCM", "planId": 320335, "planName": "Commercial_AIM-T"} for i in range(1, 202)]
+        rows[1]["defects"] = ["swdev-610478"]
+        rows[-1].update(planId=318319, planName="LessonLearn", defects=["SWDEV-610478 and PLAT-216624"])
+        rows += [{**self.rows[1], "id": 202, "release": "PI1000_Mono", "planId": None, "defects": ["PLAT-123"]},
+                 {**self.rows[0], "id": 203, "spaceId": 203, "project": "Medusa2_FP10_A0", "release": "PI1000",
+                  "planId": 318319, "planName": "Space 203 plan"},
+                 {**self.rows[2], "id": 204, "release": "PI100", "defects": ["PLAT-999"]}]
+        (self.root / chat.RESULTS_FILE).write_text(json.dumps(rows))
+        (self.root / chat.METADATA_FILE).write_text(json.dumps({**self.metadata, "resultCount": len(rows)}))
+        def answerer(prompt):
+            snapshot = json.loads(prompt.split("COMPLETE COVERAGE SNAPSHOT JSON:\n")[1].split("\nCURRENT QUESTION JSON:")[0])
+            groups = snapshot["releaseGroups"]
+            self.assertEqual(len(groups), 3)
+            return {"answer": "203 records.", "sources": [], "resultIds": [1], "moreResults": True,
+                    "summaryGroupIds": [3, 2, 1, 3, 99, False, "1"]}
+        response = chat.ChatService(self.root, self.lock, answerer).ask({"question": "Tell me the result for Medusa PI100/PI1000"})
+        self.assertEqual(len(response["caseResults"]), 1)
+        self.assertEqual([(g["spaceId"], g["project"], g["release"], g["resultCount"], g["statuses"])
+                          for g in response["releaseBreakdown"]],
+                         [(9, "Medusa1_FP10", "PI1000_MCM", 201, {"Passed": 201}),
+                          (9, "Medusa1_FP10", "PI1000_Mono", 1, {"Failed": 1}),
+                          (203, "Medusa2_FP10_A0", "PI1000", 1, {"Passed": 1})])
+        plans = [group["plans"] for group in response["releaseBreakdown"]]
+        self.assertEqual([group["issues"] for group in response["releaseBreakdown"]],
+                         [["PLAT-216624", "SWDEV-610478"], ["PLAT-123"], []])
+        self.assertEqual([[(plan["id"], plan["name"]) for plan in group] for group in plans],
+                         [[(318319, "LessonLearn"), (320335, "Commercial_AIM-T")], [], [(318319, "Space 203 plan")]])
+        for space, group in zip([9, 9, 203], plans):
+            for plan in group:
+                self.assertEqual(plan["url"], f"https://atm/atm/#/Spaces/{space}/CoverageMapTestPlan/browse/(list:folder//detail:testPlan%7C{plan['id']}%7CManual)")
+
     def test_release_scope_blocks_other_release_sources_and_result_rows(self):
         self.rows += [{**self.rows[0], "id": 105, "release": "PI1000_Mono"},
                       {**self.rows[0], "id": 106, "release": "PI1001_Mono"}]

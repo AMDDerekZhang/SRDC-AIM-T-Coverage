@@ -29,12 +29,13 @@ MAX_RESULT_ROWS = 200
 CHAT_TIMEOUT = 105
 SCHEMA = {"type": "object", "properties": {
     "answer": {"type": "string"},
+    "summaryGroupIds": {"type": "array", "items": {"type": "integer"}},
     "resultIds": {"type": "array", "items": {"type": "integer"}, "maxItems": MAX_RESULT_ROWS},
     "moreResults": {"type": "boolean"},
     "sources": {"type": "array", "items": {"type": "object", "properties": {
         "type": {"type": "string", "enum": ["result", "case", "plan"]},
         "id": {"type": "integer"}}, "required": ["type", "id"], "additionalProperties": False}}},
-    "required": ["answer", "sources", "resultIds", "moreResults"], "additionalProperties": False}
+    "required": ["answer", "sources", "resultIds", "moreResults", "summaryGroupIds"], "additionalProperties": False}
 
 
 class ChatError(Exception):
@@ -215,6 +216,10 @@ def scope_release(question, results):
         "strict": True}
 
 
+def release_group_key(row):
+    return (row.get("spaceId") or 9, row.get("project") or "Unspecified", row.get("release") or "Unspecified")
+
+
 def pack_snapshot(results, definitions, metadata):
     """Dictionary encoding keeps the complete scope in a bounded, compact prompt."""
     strings, indexes = [], {}
@@ -244,11 +249,17 @@ def pack_snapshot(results, definitions, metadata):
         groups[field] = [{"value": value, "resultCount": len(items),
                           "statuses": dict(collections.Counter(item.get("status", "Unknown") for item in items))}
                          for value, items in sorted(grouped.items(), key=lambda entry: str(entry[0]))]
+    release_outcomes = collections.defaultdict(collections.Counter)
     cohorts = collections.defaultdict(list)
     for row in results:
         match = re.search(r"(?:^| · )WLAN: (.*?)(?= · [A-Za-z][A-Za-z ]*: |$)", str(row.get("configuration") or ""))
         wlan = match.group(1) if match else "Unspecified"
-        cohorts[(row.get("spaceId") or 9, row.get("project") or "Unspecified", row.get("release") or "Unspecified", wlan, row.get("configuration") or "Unspecified")].append(row)
+        scope = release_group_key(row)
+        release_outcomes[scope][row.get("status") or "Unknown"] += 1
+        cohorts[(*scope, wlan, row.get("configuration") or "Unspecified")].append(row)
+    release_groups = [{"groupId": group_id, "spaceId": space, "project": project, "release": release,
+                       "resultCount": sum(statuses.values()), "statuses": dict(statuses)}
+                      for group_id, ((space, project, release), statuses) in enumerate(sorted(release_outcomes.items()), 1)]
     hardware_groups = [{"spaceId": key[0], "project": key[1], "release": key[2], "wlan": key[3], "configuration": key[4], "resultCount": len(items),
                         "caseCount": len({row.get("caseId") for row in items}),
                         "statuses": dict(collections.Counter(row.get("status", "Unknown") for row in items)),
@@ -260,7 +271,7 @@ def pack_snapshot(results, definitions, metadata):
                        "resultCaseCount": len({row.get("caseId") for row in results}),
                        "planCount": len({(row.get("spaceId") or 9, row.get("planId")) for row in results if row.get("planId") is not None}),
                        "statuses": dict(collections.Counter(row.get("status", "Unknown") for row in results))},
-            "aggregateGroups": groups, "projectReleaseWlanGroups": hardware_groups, "strings": strings,
+            "aggregateGroups": groups, "releaseGroups": release_groups, "projectReleaseWlanGroups": hardware_groups, "strings": strings,
             "stringColumns": sorted(string_columns), "listOfStringIndexesColumns": ["defects"],
             "resultColumns": result_columns, "results": packed_results,
             "definitionColumns": definition_columns, "definitions": packed_definitions}
@@ -270,6 +281,7 @@ def build_prompt(question, history, context, snapshot):
     instructions = """You are the ATM coverage assistant for Spaces 9 and 203 embedded in the user's dashboard.
 Answer the CURRENT QUESTION using only the supplied snapshot and relevant conversation context.
 Return the required JSON object: answer is plain text with concise paragraphs/bullets; sources is a short list of {type: result|case|plan, id: integer}. Cite actual result/case/plan IDs in the answer where useful. Never invent IDs, links, counts, tests, dates or outcomes.
+For a result overview by project or milestone, give the overall record, distinct case, plan and outcome counts in the answer, followed by any release shorthand explanation. The dashboard displays the per-space/project/release breakdown as a table: return the groupId of every applicable releaseGroups entry in summaryGroupIds. Do not repeat the table rows in prose or bullets. Each group covers all outcomes for one space/project/release. Only select complete groups covered by the question. For narrower questions about hardware, cases, categories, statuses or plans, or when there is no matching group, return summaryGroupIds [].
 Also return resultIds with EVERY matching execution-result ID for the current question, up to 200 records. This drives a chart and test-case/result table beneath your answer. Return literal result IDs from the results array, not case IDs, plan IDs or dictionary indexes. Include Passed and Failed and other matching outcomes unless the question explicitly restricts status. Citation sources may be representative; resultIds must include all matching records when there are 200 or fewer. If more than 200 match, return up to 200 relevant records and set moreResults true; otherwise false. For answers without relevant execution results, return resultIds [] and moreResults false. Do not put a Markdown table in answer; the application builds the chart and table from real ATM records.
 The COMPLETE snapshot is dictionary encoded. Row arrays follow resultColumns/definitionColumns. Values in stringColumns are indexes into strings; defects is a list of string indexes. Other numbers are literal IDs/versions. Aggregate counts are authoritative, including projectReleaseWlanGroups. sampleResultIds are examples, not necessarily every record in that group. Do not confuse dictionary indexes with IDs.
 When enforcedProjectScope is present, ONLY its resolvedProjects are in scope. A bare family name such as Medusa can resolve to several actual project labels; name the project(s) that provide the evidence. Project and release scope are combined with AND. Never substitute a different project, even if it has an exact release-label match. When enforcedReleaseScope is present, ONLY its resolvedReleases are in scope. State the stored release labels, including any shorthand resolution. Never offer other releases as fallback evidence or reuse their sources from history. If no matching evidence remains, say so without citing other releases. Scope defaults to ALL supplied data across Spaces 9 and 203. The table's current filters are context only; apply them only if the user explicitly asks about the filtered/current table. User-specified scope takes precedence.
@@ -334,11 +346,54 @@ def run_codex(prompt, runner=subprocess.run, executable_finder=find_codex):
     except (ValueError, TypeError):
         raise ChatError("The AI service returned an unreadable answer. Please retry.") from None
     return {"answer": result["answer"].strip()[:MAX_ANSWER], "sources": result["sources"][:24],
-            "resultIds": result.get("resultIds", []), "moreResults": result.get("moreResults") is True}
+            "resultIds": result.get("resultIds", []), "moreResults": result.get("moreResults") is True,
+            "summaryGroupIds": result.get("summaryGroupIds", [])}
 
 
 def plan_url(row):
     return "https://atm/atm/#/Spaces/%s/CoverageMapTestPlan/browse/(list:folder//detail:testPlan%%7C%s%%7CManual)" % (row.get("spaceId") or 9, row["planId"])
+
+
+def linked_issue_ids(value):
+    """Return only distinct ticket keys actually present in recorded defects."""
+    if isinstance(value, str):
+        try:
+            decoded = json.loads(value)
+        except (ValueError, TypeError):
+            decoded = value
+        value = decoded
+    values = value if isinstance(value, (list, tuple)) else [value]
+    keys = set()
+    for item in values:
+        if isinstance(item, str):
+            keys.update(match.upper() for match in re.findall(r"\b[A-Z][A-Z0-9]+-\d+\b", item, re.I))
+    return sorted(keys)
+
+
+def release_breakdown(groups, results):
+    if not groups:
+        return []
+    plans_by_group = {release_group_key(group): {} for group in groups}
+    issues_by_group = collections.defaultdict(set)
+    for row in results:
+        scope = release_group_key(row)
+        plans = plans_by_group.get(scope)
+        if plans is None:
+            continue
+        issues_by_group[scope].update(linked_issue_ids(row.get("defects")))
+        plan_id = row.get("planId")
+        if type(plan_id) is not int or plan_id <= 0:
+            continue
+        name = row.get("planName") or ""
+        if plan_id not in plans or (name and not plans[plan_id]["name"]):
+            plans[plan_id] = {"id": plan_id, "name": name, "url": plan_url(row)}
+    breakdown = []
+    for group in groups:
+        scope = release_group_key(group)
+        plans = plans_by_group[scope]
+        breakdown.append({**group, "plans": [plans[plan_id] for plan_id in sorted(plans)],
+                          "issues": sorted(issues_by_group[scope])})
+    return breakdown
 
 
 def validated_sources(proposed, results, definitions):
@@ -468,6 +523,7 @@ class ChatService:
                 definitions = [row for row in definitions if row["id"] in case_ids]
             response = nic_lookup(question, results, project_scope, release_scope)
             provider = "ATM snapshot"
+            release_groups = []
             if response is None:
                 provider = "Codex"
                 snapshot = pack_snapshot(results, definitions, metadata)
@@ -479,12 +535,15 @@ class ChatService:
                 if release_scope:
                     snapshot["enforcedReleaseScope"] = release_scope
                 response = self.answerer(build_prompt(question, history, context, snapshot))
+                release_groups = snapshot["releaseGroups"]
             if (not isinstance(response, dict) or not isinstance(response.get("answer"), str)
                     or not response["answer"].strip() or not isinstance(response.get("sources"), list)):
                 raise ChatError("The AI service returned an invalid answer. Please retry.")
             result_ids = response.get("resultIds", [source.get("id") for source in response["sources"]
                                                      if isinstance(source, dict) and source.get("type") == "result"])
             selected = result_details(result_ids, results)
+            group_refs = response.get("summaryGroupIds", [])
+            group_ids = {ref for ref in group_refs if type(ref) is int} if isinstance(group_refs, list) else set()
             sources = validated_sources(response["sources"], results, definitions)
             manual_plans = []
             if not selected and project_scope and release_scope:
@@ -500,6 +559,7 @@ class ChatService:
                     "sources": sources,
                     "manualCheckPlans": manual_plans,
                     "caseResults": selected,
+                    "releaseBreakdown": release_breakdown([group for group in release_groups if group["groupId"] in group_ids], results),
                     "resultSummary": {"recordCount": len(selected), "caseCount": len({row["caseId"] for row in selected}),
                                       "statuses": dict(collections.Counter(row.get("status") or "Unknown" for row in selected))},
                     "moreResults": response.get("moreResults") is True or len(result_ids) > MAX_RESULT_ROWS,

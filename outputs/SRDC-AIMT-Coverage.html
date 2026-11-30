@@ -292,6 +292,15 @@ body.aimt-standalone #aimt-space9-explorer { gap:19px; }
 .aimt-chat-export-feedback { margin:0 0 10px;font-size:12px;color:#586c88;overflow-wrap:anywhere; }
 .aimt-chat-export-feedback:empty { display:none; }
 .aimt-chat-table-scroll { max-width:100%;overflow-x:auto; }
+.aimt-chat-release-table { width:100%;margin-top:12px;border-collapse:collapse;font-size:14px;line-height:1.5; }
+.aimt-chat-release-table caption { padding-bottom:6px;text-align:left;font-weight:600; }
+.aimt-chat-release-table th,.aimt-chat-release-table td { padding:6px 8px;border-bottom:1px solid #dce4ee;text-align:left;white-space:nowrap; }
+.aimt-chat-release-table th { color:#4b607d;font-weight:600; }
+.aimt-chat-release-table :is(th,td):nth-child(n+4):nth-last-child(n+3) { text-align:right;font-variant-numeric:tabular-nums; }
+.aimt-chat-release-table .aimt-chat-release-issues { white-space:pre; }
+.aimt-chat-release-plans { list-style:none;margin:0;padding:0;min-width:12em;white-space:normal;overflow-wrap:anywhere; }
+.aimt-chat-release-plans li+li { margin-top:4px; }
+.aimt-chat-release-plans a { color:#234f8b;text-decoration:underline;text-underline-offset:2px; }
 .aimt-chat-result-table.has-hardware { min-width:445px; }
 .aimt-chat-result-table.has-hardware th:first-child { width:auto; }
 .aimt-chat-result-table .aimt-chat-case-cell { min-width:170px; }
@@ -857,6 +866,13 @@ body.aimt-standalone #aimt-space9-explorer { gap:19px; }
           ...rows.map(row=>[row.caseId,row.name,row.project||'Unspecified',row.spaceId||9,...columns.map(column=>hardwareValue(row,column)),row.status,row.id,row.release,row.configuration,Array.isArray(row.defects)?row.defects.join('; '):'',row.date,row.caseUrl,row.resultUrl,snapshotDate])];
         return '\uFEFF'+records.map(record=>record.map(cell).join(',')).join('\r\n')+'\r\n';
       }
+      function recordLink(text,value){
+        let url;try{url=new URL(value);}catch(_){}
+        const safe=url&&['https:','http:'].includes(url.protocol)&&!url.username&&!url.password;
+        const element=document.createElement(safe?'a':'span');element.textContent=text;
+        if(safe){element.href=url.href;element.target='_blank';element.rel='noopener noreferrer';}
+        return element;
+      }
       function addResultDetails(message,data,question){
         const rows=Array.isArray(data.caseResults)?data.caseResults.filter(row=>row&&Number.isSafeInteger(row.id)&&Number.isSafeInteger(row.caseId)).slice(0,200):[];
         if(!rows.length)return;
@@ -897,13 +913,6 @@ body.aimt-standalone #aimt-space9-explorer { gap:19px; }
         const head=document.createElement('thead');const header=document.createElement('tr');
         for(const title of ['Test case','Project','Space',...columns,'Result']){const cell=document.createElement('th');cell.setAttribute('scope','col');cell.textContent=title;if(title==='Project')cell.className='aimt-chat-project-cell';if(columns.includes(title)){cell.className='aimt-chat-hardware-cell';cell.setAttribute('aria-label',title+' in the recorded WLAN configuration');}header.append(cell);}
         head.append(header);table.append(head);
-        function recordLink(text,value){
-          let url;try{url=new URL(value);}catch(_){}
-          const safe=url&&['https:','http:'].includes(url.protocol)&&!url.username&&!url.password;
-          const element=document.createElement(safe?'a':'span');element.textContent=text;
-          if(safe){element.href=url.href;element.target='_blank';element.rel='noopener noreferrer';}
-          return element;
-        }
         const body=document.createElement('tbody');
         for(const row of rows){
           const line=document.createElement('tr');line.setAttribute('data-result-id',String(row.id));
@@ -924,7 +933,47 @@ body.aimt-standalone #aimt-space9-explorer { gap:19px; }
         if(data.moreResults===true){const note=document.createElement('p');note.className='aimt-chat-result-count';note.textContent='Showing selected records. Use the main results table to explore the full list.';block.append(note);}
         message.append(block);
       }
+      function addReleaseBreakdown(message,groups){
+        if(!Array.isArray(groups)||!groups.length)return;
+        const outcomes=new Set(groups.flatMap(group=>Object.keys(group.statuses)));
+        const order=['Passed','Failed','Blocked','Defect','Cancelled','NotApplicable','Pending','Not Started'];
+        const statuses=[...order.filter(status=>outcomes.has(status)),...[...outcomes].filter(status=>!order.includes(status)).sort()];
+        const table=document.createElement('table');table.className='aimt-chat-release-table';
+        const caption=document.createElement('caption');caption.textContent='Results by space, project and release';
+        const head=document.createElement('thead'),header=document.createElement('tr');
+        for(const title of ['Space','Project','Release','Records',...statuses,'ATM plans','Issues']){
+          const th=document.createElement('th');th.setAttribute('scope','col');
+          th.textContent=title==='NotApplicable'?'Not applicable':title;header.append(th);
+        }
+        head.append(header);
+        const body=document.createElement('tbody');
+        for(const group of groups){
+          const row=document.createElement('tr');
+          for(const value of [group.spaceId,group.project,group.release,group.resultCount,...statuses.map(status=>group.statuses[status]??0)]){
+            const cell=document.createElement('td');cell.textContent=String(value);row.append(cell);
+          }
+          const planCell=document.createElement('td');
+          if(group.plans?.length){
+            const list=document.createElement('ul');list.className='aimt-chat-release-plans';
+            for(const plan of group.plans){
+              const label='Plan '+plan.id;
+              const link=recordLink([label,plan.name].filter(Boolean).join(' · '),plan.url);
+              link.setAttribute('aria-label',[label,'Space '+group.spaceId,group.project,group.release,plan.name].filter(Boolean).join(' · '));
+              const item=document.createElement('li');item.append(link);list.append(item);
+            }
+            planCell.append(list);
+          }else{planCell.textContent='—';}
+          const issueCell=document.createElement('td');issueCell.className='aimt-chat-release-issues';
+          if(group.issues?.length)renderTicketText(issueCell,group.issues.join('\n'));
+          else issueCell.textContent=Array.isArray(group.issues)?'None linked':'—';
+          row.append(planCell,issueCell);
+          body.append(row);
+        }
+        table.append(caption,head,body);
+        const scroll=document.createElement('div');scroll.className='aimt-chat-table-scroll';scroll.append(table);message.append(scroll);
+      }
       function addAnswerDetails(message,data,question){
+        addReleaseBreakdown(message,data.releaseBreakdown);
         addResultDetails(message,data,question);
         const sources=Array.isArray(data.sources)?data.sources.slice(0,12):[];
         const links=[];
@@ -987,7 +1036,8 @@ body.aimt-standalone #aimt-space9-explorer { gap:19px; }
           pending.message.className='aimt-chat-message aimt-chat-message-assistant';
           renderTicketText(pending.text,data.answer);
           addAnswerDetails(pending.message,data,question);
-          aiHistory.push({role:'user',content:question},{role:'assistant',content:data.answer.slice(0,12000)});
+          const historyText=data.releaseBreakdown?.length?data.answer+'\n'+JSON.stringify(data.releaseBreakdown,(key,value)=>key==='url'?undefined:value):data.answer;
+          aiHistory.push({role:'user',content:question},{role:'assistant',content:historyText.slice(0,12000)});
           if(aiHistory.length>6)aiHistory.splice(0,aiHistory.length-6);
           scrollChat();
           return data;

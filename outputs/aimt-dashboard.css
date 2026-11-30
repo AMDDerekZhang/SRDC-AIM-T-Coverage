@@ -285,6 +285,15 @@ body.aimt-standalone #aimt-space9-explorer { gap:19px; }
 .aimt-chat-export-feedback { margin:0 0 10px;font-size:12px;color:#586c88;overflow-wrap:anywhere; }
 .aimt-chat-export-feedback:empty { display:none; }
 .aimt-chat-table-scroll { max-width:100%;overflow-x:auto; }
+.aimt-chat-release-table { width:100%;margin-top:12px;border-collapse:collapse;font-size:14px;line-height:1.5; }
+.aimt-chat-release-table caption { padding-bottom:6px;text-align:left;font-weight:600; }
+.aimt-chat-release-table th,.aimt-chat-release-table td { padding:6px 8px;border-bottom:1px solid #dce4ee;text-align:left;white-space:nowrap; }
+.aimt-chat-release-table th { color:#4b607d;font-weight:600; }
+.aimt-chat-release-table :is(th,td):nth-child(n+4):nth-last-child(n+3) { text-align:right;font-variant-numeric:tabular-nums; }
+.aimt-chat-release-table .aimt-chat-release-issues { white-space:pre; }
+.aimt-chat-release-plans { list-style:none;margin:0;padding:0;min-width:12em;white-space:normal;overflow-wrap:anywhere; }
+.aimt-chat-release-plans li+li { margin-top:4px; }
+.aimt-chat-release-plans a { color:#234f8b;text-decoration:underline;text-underline-offset:2px; }
 .aimt-chat-result-table.has-hardware { min-width:445px; }
 .aimt-chat-result-table.has-hardware th:first-child { width:auto; }
 .aimt-chat-result-table .aimt-chat-case-cell { min-width:170px; }

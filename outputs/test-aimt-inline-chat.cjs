@@ -126,6 +126,44 @@ module.exports=(async()=>{
   assert(!success.transcript.textContent.includes('ATM plans for manual review'),'Responses without manual plans have no manual-review section');
   checks.push('actual Ask Me form routes into the inline transcript','same-origin authenticated-service request headers','verbatim question and current filters','safe plaintext answers and labels','safe evidence URLs only','source and snapshot metadata','no ChatGPT handoff or draft persistence');
 
+  assert.equal(byClass(success.transcript,'aimt-chat-release-table').length,0);
+  function plan(space,id,name){return {id,name,url:'https://atm/atm/#/Spaces/'+space+'/CoverageMapTestPlan/browse/(list:folder//detail:testPlan%7C'+id+'%7CManual)'};}
+  const releaseBreakdown=[
+    {spaceId:9,project:'Medusa1_FP10',release:'PI1000_MCM',resultCount:48,statuses:{Passed:37,Failed:8,Cancelled:1,Pending:2},plans:[plan(9,318319,'LessonLearn'),plan(9,320335,'Commercial_AIM-T')]},
+    {spaceId:9,project:'Medusa1_FP10',release:'PI1000_Mono',resultCount:28,statuses:{Passed:14,Failed:5,Cancelled:9},plans:[plan(9,317176,'LessonLearn'),plan(9,322087,'Commercial_AIM-T')]},
+    {spaceId:203,project:'Medusa2_FP10_A0',release:'PI1000',resultCount:53,statuses:{Passed:33,Failed:9,Cancelled:11},plans:[plan(203,317353,'LessonLearn'),plan(203,323473,'Commercial_AIM-T'),plan(203,323474,'Commercial_AIM-T')]}
+  ];
+  releaseBreakdown[0].issues=['PLAT-216624','SWDEV-602589','SWDEV-610478'];
+  releaseBreakdown[1].issues=[];
+  releaseBreakdown[2].issues=['PLAT-212280','SWDEV-602589'];
+  const overview=boot({fetchImpl:async()=>response({answer:'129 result records across 27 cases and 7 plans.',releaseBreakdown})});
+  overview.elements['aimt-ai-question-9'].value='Tell me the result for Medusa PI100/PI1000';
+  await overview.submit();
+  const releaseTable=byClass(overview.transcript,'aimt-chat-release-table')[0];
+  assert.equal(releaseTable.tagName,'TABLE');
+  const releaseRows=descendants(releaseTable).filter(node=>node.tagName==='TR');
+  assert.deepEqual(releaseRows[0].children.slice(-2).map(cell=>cell.textContent),['ATM plans','Issues']);
+  assert.deepEqual(releaseRows.map(row=>row.children.slice(0,-2).map(cell=>cell.textContent)),[
+    ['Space','Project','Release','Records','Passed','Failed','Cancelled','Pending'],
+    ['9','Medusa1_FP10','PI1000_MCM','48','37','8','1','2'],
+    ['9','Medusa1_FP10','PI1000_Mono','28','14','5','9','0'],
+    ['203','Medusa2_FP10_A0','PI1000','53','33','9','11','0']
+  ]);
+  for(const [index,row] of releaseRows.slice(1).entries()){
+    const group=releaseBreakdown[index],links=descendants(row.children.at(-2)).filter(node=>node.tagName==='A');
+    assert.deepEqual(links.map(link=>link.href),group.plans.map(plan=>plan.url));
+    assert.deepEqual(links.map(link=>link.textContent),group.plans.map(plan=>'Plan '+plan.id+' · '+plan.name));
+    assert(links.every(link=>link.target==='_blank'&&link.rel==='noopener noreferrer'));
+    const issueCell=row.children.at(-1),issueLinks=descendants(issueCell).filter(node=>node.tagName==='A');
+    assert.deepEqual(issueLinks.map(link=>link.textContent),group.issues);
+    assert.deepEqual(issueLinks.map(link=>link.href),group.issues.map(key=>'https://amd.atlassian.net/browse/'+key));
+    assert(issueLinks.every(link=>link.target==='_blank'&&link.rel==='noopener noreferrer'));
+    if(!group.issues.length)assert.equal(issueCell.textContent,'None linked');
+  }
+  assert.equal(descendants(releaseTable).find(link=>link.textContent==='Plan 320335 · Commercial_AIM-T'&&link.tagName==='A').getAttribute('aria-label'),'Plan 320335 · Space 9 · Medusa1_FP10 · PI1000_MCM · Commercial_AIM-T');
+  assert(overview.inline.history().at(-1).content.includes('PI1000_MCM'));
+  checks.push('scoped release summary table with aligned outcomes, zeros and follow-up context');
+
   const manualPlanUrl='https://atm/atm/#/Spaces/9/CoverageMapTestPlan/browse/(list:folder//detail:testPlan%7C322087%7CManual)';
   const manualReview=boot({fetchImpl:async()=>response({answer:'No matching RTL8111 execution evidence in this snapshot.',caseResults:[],sources:[],manualCheckPlans:[
     {type:'plan',id:322087,label:'Medusa1_FP10 · PI1000_Mono · '+html,url:manualPlanUrl},
