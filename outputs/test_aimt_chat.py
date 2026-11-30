@@ -90,6 +90,20 @@ class SnapshotTests(unittest.TestCase):
         self.assertEqual(packed["counts"]["statuses"]["Cancelled"], 1)
         self.assertEqual(metadata["snapshotDate"], "2026-11-26")
 
+    def test_wired_nic_evidence_survives_prompt_and_separates_same_wlan(self):
+        rows = [{**row, "configuration": "Board: MDS \u00b7 WLAN: RZ616 \u00b7 NIC: Realtek RTL" + nic}
+                for row, nic in zip(self.rows[:2], ["8125BP", "8111"])]
+        packed = chat.pack_snapshot(rows, self.definitions, self.metadata)
+        groups = packed["projectReleaseWlanGroups"]
+        self.assertEqual(len(groups), 2)
+        nic_group = next(g for g in groups if "8125BP" in g["configuration"])
+        self.assertEqual(nic_group["sampleResultIds"], [102])
+        self.assertEqual(nic_group["statuses"], {"Passed": 1})
+        prompt = chat.build_prompt("8125 results in Medusa PI085?", [], {}, packed)
+        self.assertIn("NIC: Realtek RTL8125BP", prompt)
+        self.assertIn("8125 to a model", prompt)
+        self.assertIn("Do not equate 8125 with 8126", prompt)
+
     def test_snapshot_mismatch_is_rejected_and_legacy_date_is_honest(self):
         (self.root / chat.METADATA_FILE).write_text(json.dumps({"resultCount": 500}))
         with self.assertRaises(chat.ChatError):
@@ -101,8 +115,8 @@ class SnapshotTests(unittest.TestCase):
 
     def test_real_answerer_contract_multiturn_scope_and_source_validation(self):
         def answerer(prompt):
-            self.assertIn('"Other"', prompt)
-            self.assertIn('"PI0080"', prompt)
+            self.assertNotIn('"Other"', prompt)
+            self.assertNotIn('"PI0080"', prompt)
             self.assertIn('"content":"Earlier question"', prompt)
             self.assertIn("PI0080 is numeric80 and must not match85", prompt)
             self.assertIn("current filters are context only", prompt)
@@ -119,6 +133,179 @@ class SnapshotTests(unittest.TestCase):
         self.assertTrue(all(source["url"].startswith("https://atm/atm/#/") for source in response["sources"]))
         self.assertNotIn("attacker", json.dumps(response))
         self.assertIn("%7C77%7CManual", response["sources"][0]["url"])
+
+    def test_release_scope_blocks_other_release_sources_and_result_rows(self):
+        self.rows += [{**self.rows[0], "id": 105, "release": "PI1000_Mono"},
+                      {**self.rows[0], "id": 106, "release": "PI1001_Mono"}]
+        (self.root / chat.RESULTS_FILE).write_text(json.dumps(self.rows))
+        self.metadata["resultCount"] = len(self.rows)
+        (self.root / chat.METADATA_FILE).write_text(json.dumps(self.metadata))
+        def answerer(prompt):
+            self.assertIn('"resolvedReleases":["PI1000_Mono"]', prompt)
+            self.assertNotIn('"PI0085_Mono"', prompt)
+            self.assertNotIn('"PI0080"', prompt)
+            self.assertNotIn('"PI1001_Mono"', prompt)
+            return {"answer": "PI1000_Mono result.", "sources": [
+                {"type": "result", "id": 102}, {"type": "result", "id": 104},
+                {"type": "result", "id": 105}], "resultIds": [102, 104, 105, 106]}
+        response = chat.ChatService(self.root, self.lock, answerer=answerer).ask({"question": "8125 on Medusa PI100?"})
+        self.assertEqual([r["id"] for r in response["caseResults"]], [105])
+        self.assertEqual([r["id"] for r in response["sources"]], [105])
+
+    def test_release_scope_exact_suffix_and_empty_scope(self):
+        rows = [{"id": i, "release": release} for i, release in enumerate([
+            "PI0080_Mono", "PI0085_Mono", "PI0085_MCM", "PI0100_Mono", "PI1000_Mono", "PI1001_Mono"])]
+        self.assertEqual([r["id"] for r in chat.scope_release("PI085_Mono", rows)[0]], [1])
+        self.assertEqual([r["id"] for r in chat.scope_release("PI100", rows)[0]], [3])
+        self.assertEqual(chat.scope_release("PI099", rows)[0], [])
+        self.assertEqual(chat.scope_release("PI085 and PI080", rows)[0], rows[:3])
+        self.assertIsNone(chat.scope_release("All releases", rows)[1])
+
+    def test_medusa_pi100_excludes_other_projects_before_resolving_release(self):
+        specifications = [
+            (201, 51, 301, "Medusa1_FP10", "PI1000_Mono", "Passed"),
+            (202, 52, 206883, "GPT_HP_Cashmere", "PI100", "Blocked"),
+            (203, 53, 207977, "HP_Cashmere_GPT_FP8", "PI100", "Blocked"),
+            (204, 54, 304, "Other", "PI1000_Mono", "Passed"),
+            (205, 55, 305, "Medusa1_FP10", "PI0080_Mono", "Passed")]
+        self.rows = [{**self.rows[0], "id": result_id, "caseId": case_id, "planId": plan_id,
+                      "project": project, "release": release, "status": status,
+                      "configuration": "WLAN: MediaTek RZ616"}
+                     for result_id, case_id, plan_id, project, release, status in specifications]
+        self.definitions = [{**self.definitions[0], "id": row["caseId"]} for row in self.rows]
+        self.metadata.update(resultCount=len(self.rows), definitionVersionCount=len(self.definitions))
+        for name, value in ((chat.RESULTS_FILE, self.rows), (chat.CASES_FILE, self.definitions),
+                            (chat.METADATA_FILE, self.metadata)):
+            (self.root / name).write_text(json.dumps(value), encoding="utf-8")
+
+        def answerer(prompt):
+            snapshot = json.loads(prompt.split("\nCOMPLETE COVERAGE SNAPSHOT JSON:\n", 1)[1]
+                                  .split("\nCURRENT QUESTION JSON:\n", 1)[0])
+            self.assertEqual(snapshot["enforcedProjectScope"]["resolvedProjects"], ["Medusa1_FP10"])
+            self.assertEqual(snapshot["enforcedReleaseScope"]["resolvedReleases"], ["PI1000_Mono"])
+            self.assertEqual(snapshot["counts"]["resultCount"], 1)
+            id_column = snapshot["resultColumns"].index("id")
+            self.assertEqual([row[id_column] for row in snapshot["results"]], [201])
+            self.assertEqual([row[0] for row in snapshot["definitions"]], [51])
+            self.assertNotIn("GPT_HP_Cashmere", snapshot["strings"])
+            self.assertNotIn("HP_Cashmere_GPT_FP8", snapshot["strings"])
+            self.assertNotIn("PI0080_Mono", snapshot["strings"])
+            self.assertNotIn("PI100", snapshot["strings"])
+            # A model attempting to cite excluded evidence cannot reintroduce it.
+            return {"answer": "Medusa1_FP10 PI1000_Mono has matching RZ616 execution evidence.",
+                    "resultIds": [row["id"] for row in self.rows],
+                    "sources": [{"type": kind, "id": row[field]}
+                                for row in self.rows
+                                for kind, field in (("result", "id"), ("plan", "planId"), ("case", "caseId"))]}
+
+        response = chat.ChatService(self.root, self.lock, answerer=answerer).ask({
+            "question": "Tell me whether we have tested RZ616 on Medusa PI100",
+            "filters": {"results": {"project": "GPT_HP_Cashmere", "release": "PI100"}}})
+        self.assertEqual([row["id"] for row in response["caseResults"]], [201])
+        self.assertEqual({(source["type"], source["id"]) for source in response["sources"]},
+                         {("result", 201), ("plan", 301), ("case", 51)})
+        self.assertEqual(response["resultSummary"], {"recordCount": 1, "caseCount": 1, "statuses": {"Passed": 1}})
+
+    def test_project_aliases_use_family_generation_specificity_and_boundaries(self):
+        labels = ["Medusa1_FP10", "Medusa1_FP10_B0", "Medusa2_FP10_A0", "Medusa_AM5_B0",
+                  "Medusa10_FP10", "HP_mancala_MDS_Bphase", "Other"]
+        rows = [{"id": index, "project": label} for index, label in enumerate(labels)]
+        cases = [
+            ("Medusa PI100", labels[:5]),
+            ("Medusa 1 PI100", labels[:2]),
+            ("MEDUSA-1 PI100", labels[:2]),
+            ("Medusa2 PI100", [labels[2]]),
+            ("Medusa1_FP10 PI100", [labels[0]]),
+            ("Medusa 1 FP10 B0 PI100", [labels[1]]),
+            ("Medusa10 PI100", [labels[4]]),
+            ("Medusa_AM5_B0 PI100", [labels[3]])]
+        for question, expected in cases:
+            with self.subTest(question=question):
+                selected, scope = chat.scope_projects(question, rows)
+                self.assertEqual([row["project"] for row in selected], expected)
+                self.assertEqual(scope["resolvedProjects"], sorted(expected))
+        for question in ("NotMedusa PI100", "NotMedusa1 PI100", "Medusa100 PI100", "All projects PI100"):
+            with self.subTest(question=question):
+                selected, scope = chat.scope_projects(question, rows)
+                self.assertIsNone(scope)
+                self.assertEqual(selected, rows)
+
+    def test_release_shorthand_is_resolved_separately_for_each_requested_project(self):
+        rows = [{"id": index, "project": project, "release": release} for index, (project, release) in enumerate([
+            ("Medusa1_FP10", "PI1000_Mono"), ("Medusa1_FP10", "PI0080_Mono"),
+            ("GPT_HP_Cashmere", "PI100"), ("GPT_HP_Cashmere", "PI1000_Mono"),
+            ("Other", "PI100")])]
+        question = "Compare Medusa1 and GPT_HP_Cashmere PI100"
+        selected, project_scope = chat.scope_projects(question, rows)
+        selected, release_scope = chat.scope_release(question, selected)
+        self.assertEqual(project_scope["resolvedProjects"], ["GPT_HP_Cashmere", "Medusa1_FP10"])
+        self.assertEqual([row["id"] for row in selected], [0, 2])
+        self.assertEqual(release_scope["resolvedReleases"], ["PI100", "PI1000_Mono"])
+
+    def test_source_evidence_wording_does_not_select_source_project(self):
+        rows = [{"project": name} for name in ("Medusa1_FP10", "Source", "Development", "RecycleBin")]
+        selected, scope = chat.scope_projects("Show source evidence for RZ616 on Medusa PI100", rows)
+        self.assertEqual(selected, rows[:1])
+        self.assertEqual(scope["resolvedProjects"], ["Medusa1_FP10"])
+        for question in ('Source project PI100', 'project Source PI100', '"Source" PI100'):
+            with self.subTest(question=question):
+                self.assertEqual(chat.scope_projects(question, rows)[0], rows[1:2])
+        self.assertIsNone(chat.scope_projects("Show source evidence", rows)[1])
+
+    def test_no_hardware_results_returns_only_scoped_plans_for_manual_checking(self):
+        self.rows = [{**self.rows[0], "id": record_id, "planId": plan_id,
+                      "project": project, "release": release} for record_id, plan_id, project, release in [
+            (201, 301, "Medusa1_FP10", "PI1000_Mono"),
+            (202, 302, "Medusa1_FP10", "PI1000_MCM"),
+            (203, 301, "Medusa1_FP10", "PI1000_Mono"),
+            (204, 206883, "GPT_HP_Cashmere", "PI100"),
+            (205, 305, "Medusa1_FP10", "PI0080_Mono")]]
+        self.metadata["resultCount"] = len(self.rows)
+        (self.root / chat.RESULTS_FILE).write_text(json.dumps(self.rows))
+        (self.root / chat.METADATA_FILE).write_text(json.dumps(self.metadata))
+        answerer = lambda _: {"answer": "No matching RTL8111 execution records in this snapshot.",
+                             "resultIds": [], "sources": [{"type": "plan", "id": 301}], "moreResults": False}
+        service = chat.ChatService(self.root, self.lock, answerer=answerer)
+        response = service.ask({"question": "8111 related results on Medusa PI100"})
+        self.assertEqual(response["caseResults"], [])
+        self.assertEqual(response["resultSummary"]["recordCount"], 0)
+        self.assertEqual(response["sources"], [])
+        self.assertEqual([source["id"] for source in response["manualCheckPlans"]], [301, 302])
+        for source in response["manualCheckPlans"]:
+            self.assertIn("Medusa1_FP10", source["label"])
+            self.assertIn("PI1000_", source["label"])
+            self.assertIn("%%7C%s%%7CManual" % source["id"], source["url"])
+        # No fallback to another release and no unsolicited global plan list.
+        self.assertEqual(service.ask({"question": "8111 on Medusa PI099"})["manualCheckPlans"], [])
+        self.assertEqual(service.ask({"question": "8111 results"})["manualCheckPlans"], [])
+        service.answerer = lambda _: {"answer": "Matching result.", "resultIds": [201],
+                                     "sources": [{"type": "result", "id": 201}]}
+        self.assertEqual(service.ask({"question": "RZ616 on Medusa PI100"})["manualCheckPlans"], [])
+
+    def test_wired_family_lookup_uses_scoped_result_nics(self):
+        base = {**self.rows[0], "spaceId": 203, "project": "Medusa2_FP10_A0", "release": "PI1000",
+                "planId": 323473, "configuration": "Board: Hickory Rev B · NIC: Realtek RTL8111EPP"}
+        rows = [{**base, "id": 10288716}, {**base, "id": 10288721},
+                {**base, "id": 3, "release": "PI0080"},
+                {**base, "id": 4, "project": "Other"},
+                {**base, "id": 5, "configuration": "Board: RTL8111EPP · NIC: Realtek RTL81110"},
+                {**base, "id": 6, "configuration": "NIC: Realtek RTL8125BP"}]
+        (self.root / chat.RESULTS_FILE).write_text(json.dumps(rows))
+        (self.root / chat.METADATA_FILE).write_text(json.dumps({**self.metadata, "resultCount": len(rows)}))
+        answerer = mock.Mock(return_value={"answer": "General question", "resultIds": [], "sources": []})
+        service = chat.ChatService(self.root, self.lock, answerer=answerer)
+        for model in ("8111", "RTL8111", "RTL8111EPP"):
+            response = service.ask({"question": f"show {model} related results on Medusa PI100"})
+            self.assertEqual(response["provider"], "ATM snapshot")
+            self.assertIn("RTL8111EPP", response["answer"])
+            self.assertEqual(response["resultSummary"]["statuses"], {"Passed": 2})
+            self.assertEqual({r["id"] for r in response["caseResults"]}, {10288716, 10288721})
+            self.assertEqual({r["id"] for r in response["sources"]}, {10288716, 10288721})
+            self.assertTrue(all("/Spaces/203/" in r["url"] and "323473" in r["url"] for r in response["sources"]))
+            self.assertEqual(response["manualCheckPlans"], [])
+        answerer.assert_not_called()
+        for question in ("Why did 8111 fail on Medusa PI100?", "Compare 8111 and 8125 on Medusa PI100"):
+            self.assertEqual(service.ask({"question": question})["provider"], "Codex")
 
     def test_chart_and_case_rows_are_resolved_from_real_records(self):
         answerer = lambda _: {"answer": "Two matching records.", "sources": [],

@@ -48,7 +48,7 @@
     <header class="aimt-chat-header">
       <div><span class="aimt-chat-eyebrow">COVERAGE ASSISTANT</span><h2 id="aimt-ai-window-title">ASK ME</h2></div>
       <div class="aimt-chat-window-actions">
-        <button id="aimt-ai-minimize" class="aimt-chat-icon" type="button" aria-label="Minimize AI window" aria-controls="aimt-ai-window-body" aria-expanded="true">−</button>
+        <button id="aimt-ai-minimize" class="aimt-chat-icon" type="button" aria-label="Restore AI window" aria-controls="aimt-ai-window-body" aria-expanded="false">+</button>
         <button id="aimt-ai-close" class="aimt-chat-icon" type="button" aria-label="Close AI window">×</button>
       </div>
     </header>
@@ -291,6 +291,21 @@
           item.append(link);links.push(item);
         }
         if(links.length){const heading=document.createElement('p');heading.className='aimt-chat-sources-heading';heading.textContent='Source evidence';const list=document.createElement('ul');list.className='aimt-chat-sources';list.append(...links);message.append(heading,list);}
+        const manualPlans=Array.isArray(data.manualCheckPlans)?data.manualCheckPlans.slice(0,12):[];
+        const manualLinks=[];
+        for(const plan of manualPlans){
+          if(!plan||typeof plan.url!=='string')continue;
+          let url;try{url=new URL(plan.url);}catch(_){continue;}
+          if(!['https:','http:'].includes(url.protocol)||url.username||url.password)continue;
+          const item=document.createElement('li');const link=document.createElement('a');
+          link.href=url.href;link.target='_blank';link.rel='noopener noreferrer';link.textContent=typeof plan.label==='string'?plan.label:'Open ATM plan';
+          item.append(link);manualLinks.push(item);
+        }
+        if(manualLinks.length){
+          const heading=document.createElement('p');heading.className='aimt-chat-sources-heading';heading.textContent='ATM plans for manual review';
+          const explanation=document.createElement('p');explanation.className='aimt-chat-result-count';explanation.textContent='These plans match the requested project and release; they are not evidence that the requested hardware was tested.';
+          const list=document.createElement('ul');list.className='aimt-chat-manual-plans';list.append(...manualLinks);message.append(heading,explanation,list);
+        }
         const details=[];
         if(typeof data.snapshotDate==='string'&&data.snapshotDate)details.push('Snapshot: '+data.snapshotDate);
         if(typeof data.provider==='string'&&data.provider)details.push('AI: '+data.provider);

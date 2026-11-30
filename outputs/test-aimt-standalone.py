@@ -90,7 +90,7 @@ assert window.get('role')=='dialog'
 assert window.get('aria-modal')=='false'
 assert window.get('aria-labelledby')=='aimt-ai-window-title'
 assert 'hidden' not in window
-assert 'hidden' not in parsed.elements['aimt-ai-window-body']['attributes']
+assert 'hidden' in parsed.elements['aimt-ai-window-body']['attributes']
 assert 'hidden' in parsed.elements['aimt-ai-launcher']['attributes']
 for button in ['aimt-ai-minimize','aimt-ai-close','aimt-ai-launcher']:
     assert parsed.elements[button]['tag']=='button'

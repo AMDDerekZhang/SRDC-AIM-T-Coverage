@@ -123,7 +123,29 @@ module.exports=(async()=>{
   assert.equal(success.elements['aimt-ai-submit-9'].textContent,'Ask Me');
   assert.equal(success.elements['aimt-ai-open-page-9'].hidden,true);
   assertPrivate(success);
+  assert(!success.transcript.textContent.includes('ATM plans for manual review'),'Responses without manual plans have no manual-review section');
   checks.push('actual Ask Me form routes into the inline transcript','same-origin authenticated-service request headers','verbatim question and current filters','safe plaintext answers and labels','safe evidence URLs only','source and snapshot metadata','no ChatGPT handoff or draft persistence');
+
+  const manualPlanUrl='https://atm/atm/#/Spaces/9/CoverageMapTestPlan/browse/(list:folder//detail:testPlan%7C322087%7CManual)';
+  const manualReview=boot({fetchImpl:async()=>response({answer:'No matching RTL8111 execution evidence in this snapshot.',caseResults:[],sources:[],manualCheckPlans:[
+    {type:'plan',id:322087,label:'Medusa1_FP10 · PI1000_Mono · '+html,url:manualPlanUrl},
+    {type:'plan',id:1,label:'Unsafe JS',url:'javascript:alert(1)'},
+    {type:'plan',id:2,label:'Unsafe data',url:'data:text/html,bad'},
+    {type:'plan',id:3,label:'Unsafe auth',url:'https://user:secret@atm/'}]})});
+  await manualReview.submit();
+  assert(manualReview.transcript.textContent.includes('ATM plans for manual review'));
+  assert(manualReview.transcript.textContent.includes('These plans match the requested project and release; they are not evidence that the requested hardware was tested.'));
+  assert(!manualReview.transcript.textContent.includes('Source evidence'),'Manual-review plans must not be presented as matching source evidence');
+  const manualLinks=descendants(manualReview.transcript).filter(item=>item.tagName==='A');
+  assert.equal(manualLinks.length,1,'Only safe manual-review links are rendered');
+  assert.equal(manualLinks[0].href,manualPlanUrl);
+  assert.equal(manualLinks[0].textContent,'Medusa1_FP10 · PI1000_Mono · '+html);
+  assert.equal(manualLinks[0].target,'_blank');assert.equal(manualLinks[0].rel,'noopener noreferrer');
+  assert.equal(descendants(manualReview.transcript).filter(item=>item.tagName==='IMG').length,0);
+  assert.equal(byClass(manualReview.transcript,'aimt-chat-manual-plans').length,1);
+  const noManualReview=boot({fetchImpl:async()=>response({answer:'No matching evidence.',sources:[],manualCheckPlans:[]})});await noManualReview.submit();
+  assert(!noManualReview.transcript.textContent.includes('ATM plans for manual review'),'An empty plan list has no manual-review section');
+  checks.push('manual-review ATM plans are separate from source evidence','manual-review links and labels are safe','manual-review section is omitted without plans');
 
   const caseRows=Array.from({length:8},(_,index)=>({id:100+index,caseId:200+index,name:index===0?html:'AIM-T case '+index,status:index<6?'Passed':'Failed',project:'Medusa1_FP10',release:'PI0085_Mono',configuration:'WLAN: MediaTek RZ616',defects:index<6?[]:['SWDEV-602589'],caseUrl:index===0?'javascript:alert(1)':'https://atm/atm/#/TestCases/'+(200+index),resultUrl:'https://atm/atm/#/Spaces/9/CoverageMapTestPlan/browse/(list:folder//detail:testPlan%7C309624%7CManual)'}));
   caseRows[1].name='AIM-T, "quoted"\ncase';caseRows[2].name='=HYPERLINK("https://example.com","x")';caseRows[7].project='OtherProject';caseRows[7].spaceId=203;

@@ -354,10 +354,18 @@ class SnapshotTests(unittest.TestCase):
         self.assertEqual(projected["defects"], ["PLAT-123", "TEST-2"])
         self.assertEqual(projected["date"], row["DateExecuted"])
         self.assertEqual(projected["planName"], "Commercial_AIM-T")
-        self.assertEqual(atm.configuration_summary('{"a":"1","b":"2","c":"3","d":"4"}'), 'a: 1 · b: 2 · c: 3')
+        self.assertEqual(atm.configuration_summary('{"a":"1","b":"2","c":"3","d":"4"}'), 'a: 1 · b: 2 · c: 3 · d: 4')
         self.assertEqual(atm.configuration_summary("raw configuration"), "raw configuration")
         self.assertEqual(atm.classify_feature("AIM-T USBR Test by DashCli (WLAN only)"), "USB redirection")
         self.assertEqual(atm.classify_tool("AIM-T test by ACMS"), "ACMS")
+
+    def test_configuration_keeps_wired_nic_and_all_other_attributes(self):
+        raw = {"Motherboard": "Medusa", "CPU": "MDS1", "Operating System": "Windows",
+               "WLAN Modules": "RZ616", "NIC": "Realtek RTL8125BP", "Memory": "64G", "SiteLocation": "Shanghai"}
+        projected = atm.project_result(result(ConfigurationName=json.dumps(raw)))
+        for value in raw.values():
+            self.assertIn(value, projected["configuration"])
+        self.assertIn("NIC: Realtek RTL8125BP", projected["configuration"])
 
     def test_empty_whole_snapshot_rejected(self):
         class Empty(FixtureClient):

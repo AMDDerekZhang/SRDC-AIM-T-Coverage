@@ -378,11 +378,11 @@ def configuration_summary(value):
         return text(value)
     if not isinstance(parsed, dict):
         return text(value)
-    parts = [label + ": " + text(parsed[key]) for key, label in
-             (("Motherboard", "Board"), ("CPU", "CPU"), ("Operating System", "OS"), ("WLAN Modules", "WLAN"))
-             if text(parsed.get(key))]
-    if not parts:
-        parts = [str(key) + ": " + text(val) for key, val in list(parsed.items())[:3]]
+    aliases = {"Motherboard": "Board", "CPU": "CPU", "Operating System": "OS", "WLAN Modules": "WLAN"}
+    # Keep every populated attribute: dropping NIC hid RTL8125BP from AI/search.
+    ordered = list(aliases) + [key for key in parsed if key not in aliases]
+    parts = [aliases.get(key, str(key)) + ": " + text(parsed[key])
+             for key in ordered if text(parsed.get(key))]
     return " · ".join(parts)
 
 
