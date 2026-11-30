@@ -289,7 +289,15 @@ body.aimt-standalone #aimt-space9-explorer { gap:19px; }
 .aimt-chat-release-table caption { padding-bottom:6px;text-align:left;font-weight:600; }
 .aimt-chat-release-table th,.aimt-chat-release-table td { padding:6px 8px;border-bottom:1px solid #dce4ee;text-align:left;white-space:nowrap; }
 .aimt-chat-release-table th { color:#4b607d;font-weight:600; }
-.aimt-chat-release-table :is(th,td):nth-child(n+4):nth-last-child(n+3) { text-align:right;font-variant-numeric:tabular-nums; }
+.aimt-chat-release-table :is(th,td):nth-child(n+4):nth-last-child(n+4) { text-align:right;font-variant-numeric:tabular-nums; }
+.aimt-chat-category-units { display:block;font-weight:400; }
+.aimt-chat-category-outcomes { list-style:none;margin:0;padding:0;min-width:18em;max-width:34em;white-space:normal; }
+.aimt-chat-category-outcomes .is-mixed { color:#794510;background:#fff0d6; }
+.aimt-chat-check-count,.aimt-chat-failed-scenario { font-size:13px; }
+.aimt-chat-failed-scenario { padding-left:10px;border-left:2px solid #dce4ee;margin:3px 0;overflow-wrap:anywhere; }
+.aimt-chat-category-outcomes summary { cursor:pointer;color:#4b607d;font-size:13px; }
+.aimt-chat-category-outcomes li+li { margin-top:3px; }
+.aimt-chat-category-outcomes a { white-space:nowrap; }
 .aimt-chat-release-table .aimt-chat-release-issues { white-space:pre; }
 .aimt-chat-release-plans { list-style:none;margin:0;padding:0;min-width:12em;white-space:normal;overflow-wrap:anywhere; }
 .aimt-chat-release-plans li+li { margin-top:4px; }

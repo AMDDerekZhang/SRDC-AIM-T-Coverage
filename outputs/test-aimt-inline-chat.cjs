@@ -136,31 +136,57 @@ module.exports=(async()=>{
   releaseBreakdown[0].issues=['PLAT-216624','SWDEV-602589','SWDEV-610478'];
   releaseBreakdown[1].issues=[];
   releaseBreakdown[2].issues=['PLAT-212280','SWDEV-602589'];
+  releaseBreakdown[0].categoryCoverage=[{category:'Discover',verdict:'PASS',passedChecks:9,failedChecks:0},
+    {category:'OS KVM',verdict:'MIXED',passedChecks:12,failedChecks:2,failureIssues:['PLAT-216624'],
+      failureScenarios:[{label:'External monitor',failedChecks:2,issues:['PLAT-216624']}]},
+    {category:'Tools',verdict:'FAIL',passedChecks:0,failedChecks:4,failureScenarios:[
+      {label:'Tool launch',failedChecks:2,issues:[]},{label:'Remote connection',failedChecks:1,issues:['PLAT-99']},
+      {label:'Reconnect',failedChecks:1,issues:['PLAT-88']}]},
+    {category:'Enumerate',verdict:'NO RESULT',passedChecks:0,failedChecks:0},
+    {category:'BIOS KVM',verdict:'FAIL',failureIssues:['PLAT-77']}];
+  releaseBreakdown[0].coverageTools=['AMC'];releaseBreakdown[0].uncategorizedCases=1;
   const overview=boot({fetchImpl:async()=>response({answer:'129 result records across 27 cases and 7 plans.',releaseBreakdown})});
   overview.elements['aimt-ai-question-9'].value='Tell me the result for Medusa PI100/PI1000';
   await overview.submit();
   const releaseTable=byClass(overview.transcript,'aimt-chat-release-table')[0];
   assert.equal(releaseTable.tagName,'TABLE');
   const releaseRows=descendants(releaseTable).filter(node=>node.tagName==='TR');
-  assert.deepEqual(releaseRows[0].children.slice(-2).map(cell=>cell.textContent),['ATM plans','Issues']);
-  assert.deepEqual(releaseRows.map(row=>row.children.slice(0,-2).map(cell=>cell.textContent)),[
+  assert.deepEqual(releaseRows[0].children.slice(-3,-1).map(cell=>cell.textContent),['ATM plans','Issues']);
+  assert.deepEqual(releaseRows.map(row=>row.children.slice(0,-3).map(cell=>cell.textContent)),[
     ['Space','Project','Release','Records','Passed','Failed','Cancelled','Pending'],
     ['9','Medusa1_FP10','PI1000_MCM','48','37','8','1','2'],
     ['9','Medusa1_FP10','PI1000_Mono','28','14','5','9','0'],
     ['203','Medusa2_FP10_A0','PI1000','53','33','9','11','0']
   ]);
   for(const [index,row] of releaseRows.slice(1).entries()){
-    const group=releaseBreakdown[index],links=descendants(row.children.at(-2)).filter(node=>node.tagName==='A');
+    const group=releaseBreakdown[index],links=descendants(row.children.at(-3)).filter(node=>node.tagName==='A');
     assert.deepEqual(links.map(link=>link.href),group.plans.map(plan=>plan.url));
     assert.deepEqual(links.map(link=>link.textContent),group.plans.map(plan=>'Plan '+plan.id+' · '+plan.name));
     assert(links.every(link=>link.target==='_blank'&&link.rel==='noopener noreferrer'));
-    const issueCell=row.children.at(-1),issueLinks=descendants(issueCell).filter(node=>node.tagName==='A');
+    const issueCell=row.children.at(-2),issueLinks=descendants(issueCell).filter(node=>node.tagName==='A');
     assert.deepEqual(issueLinks.map(link=>link.textContent),group.issues);
     assert.deepEqual(issueLinks.map(link=>link.href),group.issues.map(key=>'https://amd.atlassian.net/browse/'+key));
     assert(issueLinks.every(link=>link.target==='_blank'&&link.rel==='noopener noreferrer'));
     if(!group.issues.length)assert.equal(issueCell.textContent,'None linked');
   }
   assert.equal(descendants(releaseTable).find(link=>link.textContent==='Plan 320335 · Commercial_AIM-T'&&link.tagName==='A').getAttribute('aria-label'),'Plan 320335 · Space 9 · Medusa1_FP10 · PI1000_MCM · Commercial_AIM-T');
+  assert(releaseRows[0].children.at(-1).textContent.includes('AIM-T category coverage'));
+  const outcomeCell=releaseRows[1].children.at(-1);
+  const categories=descendants(outcomeCell).filter(node=>node.tagName==='LI');
+  assert.equal(categories[0].textContent,'Discover: PASS · 9 passed');
+  assert(categories[1].textContent.includes('OS KVM: MIXED · 12 passed, 2 failed'));
+  const monitorFailure=descendants(categories[1]).find(node=>node.className==='aimt-chat-failed-scenario');
+  assert.equal(monitorFailure.textContent,'Failed: External monitor · PLAT-216624');
+  assert.equal(descendants(monitorFailure).find(node=>node.tagName==='A').href,'https://amd.atlassian.net/browse/PLAT-216624');
+  assert(categories[2].textContent.includes('Tools (AMC): FAIL · 4 failed'));
+  assert(categories[2].textContent.includes('Failed: Tool launch (no linked issue)'));
+  const extra=descendants(categories[2]).find(node=>node.tagName==='DETAILS');
+  assert.equal(extra.children[0].textContent,'1 more failed scenario');
+  assert.equal(extra.children[1].textContent,'Failed: Reconnect · PLAT-88 · 1 failed check');
+  assert.equal(categories[3].textContent,'Enumerate: NO RESULT');
+  assert(categories[4].textContent.includes('BIOS KVM: FAIL'));
+  assert.equal(descendants(categories[4]).find(node=>node.tagName==='A').textContent,'PLAT-77');
+  assert.equal(releaseRows[2].children.at(-1).textContent,'—');
   assert(overview.inline.history().at(-1).content.includes('PI1000_MCM'));
   checks.push('scoped release summary table with aligned outcomes, zeros and follow-up context');
 

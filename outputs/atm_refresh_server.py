@@ -11,6 +11,8 @@ import collections
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import copy
 import datetime as dt
+from functools import lru_cache
+from html import unescape
 import json
 import math
 import os
@@ -30,6 +32,7 @@ from urllib.parse import urlsplit
 import uuid
 
 from aimt_chat_service import ChatError, ChatService
+from aimt_categories import annotate_row, review_steps
 
 
 ATM_URL = "https://mcp-platform.amd.com/mcp/atm"
@@ -40,8 +43,9 @@ METADATA_FILE = "aimt-refresh-metadata.json"
 HTML_FILE = "SRDC-AIMT-Coverage.html"
 PROMOTED_FILES = (RESULTS_FILE, CASES_FILE, METADATA_FILE,
                   "aimt-space9-results-filter.html",
-                  "aimt-space9-ai-explorer.fragment.html", HTML_FILE)
-ALLOWED_TOOLS = frozenset(("search_test_results", "search_test_cases"))
+                  "aimt-space9-ai-explorer.fragment.html", HTML_FILE,
+                  "aimt-case-category-analysis.json")
+ALLOWED_TOOLS = frozenset(("search_test_results", "search_test_cases", "get_test_case_by_id"))
 RELATED = re.compile(r"(?:^|[^a-z])aim[- _]?t(?=$|[^a-z])", re.I)
 PAGE_SIZE = 100
 SPACE_IDS = (9, 203)
@@ -386,6 +390,49 @@ def configuration_summary(value):
     return " · ".join(parts)
 
 
+@lru_cache(maxsize=1)
+def reviewed_issue_scenarios():
+    path = Path(__file__).with_name("aimt-issue-scenarios.json")
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))["scenarios"]
+    except FileNotFoundError:
+        return {}
+
+
+def failed_step_heading(step):
+    """Keep a short ATM step title or a leading heading; leave instructions in ATM."""
+    name = step.get("StepName") or step.get("Name") or ""
+    match = re.match(r"\s*(?:<(?:p|div|span)\b[^>]*>\s*)*<(h[1-6]|strong|b)\b[^>]*>(.*?)</\1\s*>",
+                     step.get("Description") or "", re.I | re.S)
+    for candidate in (name, match[2] if match else ""):
+        label = " ".join(unescape(re.sub(r"<[^>]+>", " ", candidate)).split()).strip(" :")
+        if (3 <= len(label) <= 120 and not re.fullmatch(r"(?:test\s*)?step\s*[-#:]?\s*\d*|\d+|n/?a", label, re.I)
+                and not re.search(r"https?://|[\\/@<>{}]|\b(?:password|username|token)\b", label, re.I)):
+            return label
+    return ""
+
+
+def add_failure_context(review, steps, result_issues=()):
+    scenarios = {}
+    for position, step in enumerate(sorted(steps, key=lambda item: item.get("StepOrder") or 0), 1):
+        if step.get("Status") in ("Failed", "Defect"):
+            label = failed_step_heading(step)
+            if label:
+                scenarios[str(position)] = label
+    if scenarios:
+        review["stepScenarios"] = scenarios
+    issues = set(result_issues)
+    for position, keys in review.get("stepIssues", {}).items():
+        if review["outcomes"][int(position) - 1] in ("Failed", "Defect"):
+            issues.update(keys)
+    if issues:
+        known = reviewed_issue_scenarios()
+        labels = {key: known[key] for key in sorted(issues) if key in known}
+        if labels:
+            review["issueScenarios"] = labels
+    return review
+
+
 def project_result(row):
     name = text(row.get("TestCaseName"))
     if not name:
@@ -402,7 +449,10 @@ def project_result(row):
             "configurationId": integer(row.get("ConfigurationId"), "configuration ID", True),
             "configuration": configuration_summary(row.get("ConfigurationName")),
             "date": text(row.get("DateExecuted")), "tester": text(row.get("TesterDisplayName")) or text(row.get("TesterName")),
-            "defects": list(dict.fromkeys(defects))}
+            "defects": list(dict.fromkeys(defects)),
+            **({"stepReview": add_failure_context(review_steps(row["Steps"], "result"), row["Steps"],
+                                                  defects if row.get("Status") in ("Failed", "Defect") else ())}
+               if isinstance(row.get("Steps"), list) else {})}
 
 
 def project_case(row):
@@ -510,8 +560,8 @@ def fetch_snapshot(client, progress=lambda *_: None, space_ids=SPACE_IDS):
         diagnostics[label] = diagnostic
     if not results or not definitions:
         raise RefreshError("ATM returned an empty AIM-T dataset. The previous snapshot is retained; check ATM access.", 409)
-    result_rows = sorted(results.values(), key=lambda row: row["id"], reverse=True)
-    definition_rows = sorted(definitions.values(), key=lambda row: (row["id"], row["v"]), reverse=True)
+    result_rows = [annotate_row(row) for row in sorted(results.values(), key=lambda row: row["id"], reverse=True)]
+    definition_rows = [annotate_row(row) for row in sorted(definitions.values(), key=lambda row: (row["id"], row["v"]), reverse=True)]
     spaces = []
     for space_id in space_ids:
         scoped_results = [row for row in result_rows if row["spaceId"] == space_id]
@@ -576,8 +626,62 @@ def atomic_promote(stage, output_dir, snapshot_lock):
             raise RefreshError("Saving the dashboard failed. The previous snapshot was restored.", 500) from None
 
 
+def review_snapshot_steps(client, results, definitions, progress):
+    revisions = {}
+    for row in [*definitions, *results]:
+        if "caseId" in row and (row.get("stepReview", {}).get("stepCount") or row["r"] is None):
+            continue
+        key = (row.get("caseId", row["id"]), row["v"], row["r"])
+        revisions.setdefault(key, set()).update(row.get("spaceIds") or [row.get("spaceId", 9)])
+    local = threading.local()
+    fork = getattr(client, "fork", None)
+
+    def read(item):
+        (case, version, revision), spaces = item
+        if not hasattr(local, "client"):
+            local.client = fork() if fork else client
+            local.client.initialize()
+        for space in sorted(spaces):
+            args = {"spaceId": space, "id": case, "versionNo": version, "includeSteps": True, "includeTags": False}
+            if revision is not None:
+                args["revisionNo"] = revision
+            try:
+                detail = local.client.call_tool("get_test_case_by_id", args)
+            except RefreshError as exc:
+                if exc.status in (401, 403, 503):
+                    raise
+                continue
+            if (detail.get("Id") == case and detail.get("VersionNumber") == version
+                    and (revision is None or detail.get("RevisionNumber") == revision) and isinstance(detail.get("Steps"), list)):
+                return review_steps(detail["Steps"], "definition")
+        raise RefreshError(f"Could not read ATM case {case} version {version} revision {revision}. The previous snapshot is retained.")
+
+    reviewed = {}
+    with ThreadPoolExecutor(max_workers=4 if fork else 1) as executor:
+        futures = {executor.submit(read, item): item[0] for item in revisions.items()}
+        try:
+            for index, future in enumerate(as_completed(futures), 1):
+                reviewed[futures[future]] = future.result()
+                if index % 20 == 0 or index == len(futures):
+                    progress(f"Reviewed steps for {index}/{len(futures)} case revisions", 80 + 4 * index // len(futures))
+        except BaseException:
+            for future in futures:
+                future.cancel()
+            raise
+    for row in [*definitions, *results]:
+        key = (row.get("caseId", row["id"]), row["v"], row["r"])
+        if key in reviewed and not row.get("stepReview", {}).get("stepCount") and ("caseId" not in row or row["r"] is not None):
+            row["stepReview"] = reviewed[key]
+        if ("caseId" in row and row["status"] in ("Failed", "Defect") and row.get("defects")
+                and not row.get("stepReview", {}).get("outcomes")):
+            review = row.get("stepReview") or {"source": "result", "stepCount": 0}
+            row["stepReview"] = add_failure_context(dict(review), [], row["defects"])
+        row.update(annotate_row(row))
+
+
 def refresh_snapshot(output_dir, client, snapshot_lock, progress=lambda *_: None, builder=build_stage):
     results, definitions, metadata = fetch_snapshot(client, progress)
+    review_snapshot_steps(client, results, definitions, progress)
     return save_snapshot(output_dir, results, definitions, metadata, snapshot_lock, progress, builder)
 
 
@@ -586,7 +690,7 @@ def save_snapshot(output_dir, results, definitions, metadata, snapshot_lock, pro
     # tempfile owns this explicitly scoped directory; no recursive cleanup of caller paths.
     with tempfile.TemporaryDirectory(prefix=".aimt-refresh-", dir=output_dir) as temporary:
         stage = Path(temporary).resolve()
-        for pattern in ("build-aimt-*.py", "*.template.html", "*.css", "*.js"):
+        for pattern in ("build-aimt-*.py", "aimt_categories.py", "*.template.html", "*.css", "*.js"):
             for source in output_dir.glob(pattern):
                 if source.is_file():
                     shutil.copy2(source, stage / source.name)

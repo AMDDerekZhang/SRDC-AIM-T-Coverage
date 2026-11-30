@@ -45,6 +45,9 @@ class FixtureClient:
 
     def call_tool(self, tool, args):
         self.calls.append((tool, copy.deepcopy(args)))
+        if tool == "get_test_case_by_id":
+            return {"Id": args["id"], "VersionNumber": args["versionNo"], "RevisionNumber": args.get("revisionNo", 0),
+                    "Steps": [{"StepOrder": 0, "Description": "Discover the target", "Expectation": "Target discovered."}]}
         if args.get("spaceId") == 203:
             return payload([], bases=0) if tool == "search_test_cases" else payload([])
         filt = args["filter"]
@@ -245,6 +248,18 @@ class PaginationTests(unittest.TestCase):
 
 
 class SnapshotTests(unittest.TestCase):
+    def test_failed_scenarios_keep_only_failed_step_headings_and_attached_issue_context(self):
+        steps = [{"StepOrder": 0, "StepName": "Step 1", "Status": "Passed", "Defects": "PLAT-111",
+                  "Description": "<p><strong>Internal display</strong></p>"},
+                 {"StepOrder": 1, "StepName": "Step 2", "Status": "Failed", "Defects": "PLAT-222",
+                  "Description": "<p><strong>4K OS KVM over WLAN</strong></p><p>private test instruction</p>"},
+                 {"StepOrder": 2, "StepName": "Step 3", "Status": "Failed", "Description": "<p>private test instruction</p>"}]
+        with mock.patch.object(atm, "reviewed_issue_scenarios", return_value={"PLAT-222": "External monitor is primary"}):
+            review = atm.project_result(result(Status="Failed", Steps=steps))["stepReview"]
+        self.assertEqual(review["stepScenarios"], {"2": "4K OS KVM over WLAN"})
+        self.assertEqual(review["issueScenarios"], {"PLAT-222": "External monitor is primary"})
+        self.assertNotIn("private test instruction", json.dumps(review))
+
     def test_parallel_sessions_are_bounded_independent_and_progress_never_regresses(self):
         guard = threading.Lock()
         barrier = threading.Barrier(4, timeout=3)
@@ -387,6 +402,21 @@ class SnapshotTests(unittest.TestCase):
             self.assertEqual(json.loads((root / atm.METADATA_FILE).read_text()), metadata)
             self.assertTrue((root / atm.HTML_FILE).read_text().startswith("fresh-"))
             self.assertFalse(list(root.glob(".aimt-refresh-*")))
+
+    def test_refresh_preserves_classifier_source_and_promotes_category_analysis(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "aimt_categories.py").write_text("# Classification rules fixture\n")
+            observed = []
+            def builder(stage):
+                observed.append((stage / "aimt_categories.py").read_text())
+                rows = json.loads((stage / atm.RESULTS_FILE).read_text())
+                cases = json.loads((stage / atm.CASES_FILE).read_text())
+                self.assertTrue(all(row["categories"] and row["categoryBasis"] for row in rows + cases))
+                self.builder(stage)
+            atm.refresh_snapshot(root, FixtureClient(), threading.RLock(), builder=builder)
+            self.assertEqual(observed, ["# Classification rules fixture\n"])
+            self.assertTrue((root / "aimt-case-category-analysis.json").read_text().startswith("fresh-"))
 
     def test_build_failure_preserves_every_previous_file(self):
         with tempfile.TemporaryDirectory() as folder:

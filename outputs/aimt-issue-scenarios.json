@@ -1,0 +1,13 @@
+{
+  "source": "AMD Jira issue summaries",
+  "reviewedOn": "2026-11-30",
+  "scenarios": {
+    "PLAT-209595": "AMS retains the old IP address after the system IP changes",
+    "PLAT-212280": "The second host power-control wake from S0i3 to the OS fails",
+    "PLAT-216624": "OS KVM shows no image when the NV5080-connected external monitor is the primary display",
+    "PLAT-218708": "DashCli times out after the target resumes from S0i3",
+    "PLAT-218963": "OS KVM shows no image when the NV5080-connected external monitor is the primary display",
+    "SWDEV-602589": "WFU fails with Secure Boot enabled on Windows 25H2 or 26H1",
+    "SWDEV-610478": "WinRE System Restore cannot find a restore point"
+  }
+}

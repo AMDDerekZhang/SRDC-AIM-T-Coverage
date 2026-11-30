@@ -104,6 +104,43 @@ class SnapshotTests(unittest.TestCase):
         self.assertIn("8125 to a model", prompt)
         self.assertIn("Do not equate 8125 with 8126", prompt)
 
+    def test_categories_are_grounded_in_names_and_survive_ai_snapshot_packing(self):
+        self.rows[0]["name"] = "AIM-T Discover"
+        self.rows[0]["categories"] = ["Invented category"]
+        (self.root / chat.RESULTS_FILE).write_text(json.dumps(self.rows), encoding="utf-8")
+        rows, definitions, metadata = chat.load_snapshot(self.root, self.lock)
+        self.assertEqual(rows[0]["categories"], ["Discover"])
+        self.assertTrue(all(row["categories"] and row["categoryBasis"] for row in rows + definitions))
+        packed = chat.pack_snapshot(rows, definitions, metadata)
+        self.assertIn("categories", packed["listOfStringIndexesColumns"])
+        index = packed["resultColumns"].index("categories")
+        self.assertEqual([packed["strings"][value] for value in packed["results"][0][index]], ["Discover"])
+        self.assertIn("categoryBasis", packed["definitionColumns"])
+        group = next(group for group in packed["categoryGroups"] if group["category"] == "Discover")
+        self.assertEqual(group["resultCount"], 1)
+        prompt = chat.build_prompt("Show Discover coverage", [], {}, packed)
+        self.assertIn("Category groups can overlap", prompt)
+        detail = chat.result_details([102], rows)[0]
+        self.assertEqual(detail["categories"], ["Discover"])
+        self.assertEqual(detail["categoryBasis"], rows[0]["categoryBasis"])
+
+    def test_category_outcome_and_issue_groups_reach_ai_with_explicit_semantics(self):
+        results = [{**row, "name": "AIM-T Discover"} for row in self.rows[:2]]
+        definitions = [{**self.definitions[0], "name": "AIM-T Discover"}]
+        packed = chat.pack_snapshot(results, definitions, {"spaceIds": [9]})
+        group = next(item for item in packed["categoryGroups"] if item["category"] == "Discover")
+        self.assertEqual(group["caseCount"], 1)
+        self.assertEqual(group["resultCaseCount"], 1)
+        self.assertEqual(group["passedCaseCount"], 1)
+        self.assertEqual(group["failedCaseCount"], 1)
+        self.assertEqual(group["bothCaseCount"], 1)
+        self.assertEqual(group["issues"], [{"id": "PLAT-123", "resultCount": 1, "caseCount": 1,
+                                          "resultIds": [103], "caseIds": [42]}])
+        prompt = chat.build_prompt("Show filtered Discover results", [], {}, packed)
+        self.assertIn("These are not latest-run dispositions", prompt)
+        self.assertIn("no verified current issue status or title", prompt)
+        self.assertIn("user-requested filtered scope", prompt)
+
     def test_snapshot_mismatch_is_rejected_and_legacy_date_is_honest(self):
         (self.root / chat.METADATA_FILE).write_text(json.dumps({"resultCount": 500}))
         with self.assertRaises(chat.ChatError):
@@ -142,6 +179,8 @@ class SnapshotTests(unittest.TestCase):
                  {**self.rows[0], "id": 203, "spaceId": 203, "project": "Medusa2_FP10_A0", "release": "PI1000",
                   "planId": 318319, "planName": "Space 203 plan"},
                  {**self.rows[2], "id": 204, "release": "PI100", "defects": ["PLAT-999"]}]
+        for row in rows:
+            row["name"] = "AIM-T Discover"
         (self.root / chat.RESULTS_FILE).write_text(json.dumps(rows))
         (self.root / chat.METADATA_FILE).write_text(json.dumps({**self.metadata, "resultCount": len(rows)}))
         def answerer(prompt):
@@ -158,6 +197,10 @@ class SnapshotTests(unittest.TestCase):
                           (9, "Medusa1_FP10", "PI1000_Mono", 1, {"Failed": 1}),
                           (203, "Medusa2_FP10_A0", "PI1000", 1, {"Passed": 1})])
         plans = [group["plans"] for group in response["releaseBreakdown"]]
+        discovery = [next(item for item in group["categoryCoverage"] if item["category"] == "Discover")
+                     for group in response["releaseBreakdown"]]
+        self.assertEqual([(item["verdict"], item["failureIssues"]) for item in discovery],
+                         [("PASS", []), ("FAIL", ["PLAT-123"]), ("PASS", [])])
         self.assertEqual([group["issues"] for group in response["releaseBreakdown"]],
                          [["PLAT-216624", "SWDEV-610478"], ["PLAT-123"], []])
         self.assertEqual([[(plan["id"], plan["name"]) for plan in group] for group in plans],

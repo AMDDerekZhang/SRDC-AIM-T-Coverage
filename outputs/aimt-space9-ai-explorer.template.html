@@ -88,12 +88,12 @@
   const root = document.getElementById('aimt-space9-explorer');
   if (!root) return;
   const resultPayload = JSON.parse(document.getElementById('aimt-results-data-9').textContent);
-  const resultFields = ['id','caseId','name','v','r','status','project','release','label','planId','planName','instance','configurationId','configuration','date','tester','defects','spaceId'];
-  const stringFields = new Set(['name','status','project','release','label','planName','instance','configuration','date','tester','defects']);
+  const resultFields = ['id','caseId','name','v','r','status','project','release','label','planId','planName','instance','configurationId','configuration','date','tester','defects','spaceId','categories','categoryBasis','stepReview'];
+  const stringFields = new Set(['name','status','project','release','label','planName','instance','configuration','date','tester','defects','categoryBasis']);
   const rawResults = Array.isArray(resultPayload) ? resultPayload : resultPayload.rows.map(row => Object.fromEntries(resultFields.map((key,index) => [key,stringFields.has(key) ? resultPayload.strings[row[index]] : row[index]])));
   const definitionPayload = JSON.parse(document.getElementById('aimt-definitions-data-9').textContent);
-  const definitionFields = ['id','name','status','v','r','released','tool','feature','spaceIds'];
-  const rawDefinitions = Array.isArray(definitionPayload) ? definitionPayload : definitionPayload.rows.map(row=>Object.fromEntries(definitionFields.map((key,index)=>[key,[1,2,6,7].includes(index)?definitionPayload.strings[row[index]]:row[index]])));
+  const definitionFields = ['id','name','status','v','r','released','tool','feature','spaceIds','categories','categoryBasis','stepReview'];
+  const rawDefinitions = Array.isArray(definitionPayload) ? definitionPayload : definitionPayload.rows.map(row=>Object.fromEntries(definitionFields.map((key,index)=>[key,[1,2,6,7,10].includes(index)?definitionPayload.strings[row[index]]:row[index]])));
   const definitions=rawDefinitions.map(row=>({...row,spaceIds:Array.isArray(row.spaceIds)&&row.spaceIds.length?row.spaceIds:[9]}));
   const text = value => value === null || value === undefined || value === '' ? 'Unspecified' : String(value);
   const results = rawResults.map(row => ({...row,spaceId:Number(row.spaceId)||9,spaceKey:String(Number(row.spaceId)||9),project:text(row.project),release:text(row.release),status:text(row.status),planKey:row.planId === null || row.planId === undefined || row.planId === '' ? 'Unspecified' : String(row.planId)}));

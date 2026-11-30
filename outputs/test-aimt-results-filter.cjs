@@ -68,7 +68,7 @@ const sourceIndex=new Map(sourceResults.map(row=>[row.id,row]));
 for(const row of model.results){const original=sourceIndex.get(row.id);assert(original,'Unexpected result ID '+row.id);for(const key of ['id','caseId','name','v','r','status','project','release','label','planId','planName','instance','configurationId','configuration','date','tester'])assert.equal(row[key],['project','release','status'].includes(key)?normalizedText(original[key]):original[key],key+' differs for '+row.id);assert.equal(row.defects,JSON.stringify(original.defects));}
 const definitionIndex=new Map(sourceDefinitions.map(row=>[row.id+':'+row.v,row]));
 assert.equal(definitionIndex.size,sourceDefinitions.length,'Source must retain distinct definition versions');
-for(const row of model.definitions){const original=definitionIndex.get(row.id+':'+row.v);assert.equal(JSON.stringify(row),JSON.stringify({...original,spaceIds:original.spaceIds||[9]}));}
+for(const row of model.definitions){const original=definitionIndex.get(row.id+':'+row.v);for(const key of Object.keys(original))assert.equal(JSON.stringify(row[key]),JSON.stringify(original[key]),'Definition field changed: '+key);assert.equal(JSON.stringify(row.spaceIds),JSON.stringify(original.spaceIds||[9]));assert(Array.isArray(row.categories)&&row.categories.length);assert.equal(typeof row.categoryBasis,'string');}
 const resultBase=model.normalizePart('results',{});
 const resultQuery=patch=>model.filterAndSort('results',model.results,model.normalizePart('results',{...resultBase,...patch}));
 const sortedIds=rows=>Array.from(rows,row=>row.id).sort((a,b)=>a-b);

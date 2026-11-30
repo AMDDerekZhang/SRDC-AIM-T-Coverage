@@ -118,7 +118,7 @@ def verify_dynamic_staged_build():
     with tempfile.TemporaryDirectory(prefix='.aimt-builder-test-',dir=root) as folder:
         stage=pathlib.Path(folder).resolve()
         assert stage.is_relative_to(root.resolve())
-        for pattern in ['build-aimt-*.py','*.template.html','*.css','*.js']:
+        for pattern in ['build-aimt-*.py','aimt_categories.py','*.template.html','*.css','*.js']:
             for source in root.glob(pattern):
                 if source.is_file():
                     shutil.copy2(source,stage/source.name)
