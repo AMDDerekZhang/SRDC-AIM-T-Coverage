@@ -149,7 +149,7 @@ module.exports=(async()=>{
 
   const caseRows=Array.from({length:8},(_,index)=>({id:100+index,caseId:200+index,name:index===0?html:'AIM-T case '+index,status:index<6?'Passed':'Failed',project:'Medusa1_FP10',release:'PI0085_Mono',configuration:'WLAN: MediaTek RZ616',defects:index<6?[]:['SWDEV-602589'],caseUrl:index===0?'javascript:alert(1)':'https://atm/atm/#/TestCases/'+(200+index),resultUrl:'https://atm/atm/#/Spaces/9/CoverageMapTestPlan/browse/(list:folder//detail:testPlan%7C309624%7CManual)'}));
   caseRows[1].name='AIM-T, "quoted"\ncase';caseRows[2].name='=HYPERLINK("https://example.com","x")';caseRows[7].project='OtherProject';caseRows[7].spaceId=203;
-  const evidence=boot({fetchImpl:async()=>response({answer:'Eight matching executions.',caseResults:caseRows,moreResults:false,sources:[],snapshotDate:'2026-11-26'})});
+  const evidence=boot({fetchImpl:async()=>response({answer:'Eight matching executions. See SWDEV-610478 and PLAT-211280.',caseResults:caseRows,moreResults:false,sources:[],snapshotDate:'2026-11-26'})});
   await evidence.submit();
   const tables=descendants(evidence.transcript).filter(item=>item.tagName==='TABLE');
   assert.equal(tables.length,1);
@@ -158,6 +158,9 @@ module.exports=(async()=>{
   assert.equal(byClass(evidence.transcript,'aimt-chat-result-badge').filter(item=>item.textContent==='Failed').length,2);
   assert(evidence.transcript.textContent.includes('8 result records · 8 test cases'));
   assert(evidence.transcript.textContent.includes('SWDEV-602589'));
+  const ticketLinks=byClass(evidence.transcript,'aimt-jira-link');
+  assert.deepEqual(ticketLinks.map(link=>link.textContent),['SWDEV-610478','PLAT-211280','SWDEV-602589','SWDEV-602589']);
+  assert(ticketLinks.every(link=>link.tagName==='A'&&link.href==='https://amd.atlassian.net/browse/'+link.textContent&&link.target==='_blank'&&link.rel==='noopener noreferrer'));
   assert(evidence.transcript.textContent.includes('WLAN: MediaTek RZ616'));
   assert(evidence.transcript.textContent.includes(html));
   assert.equal(descendants(evidence.transcript).filter(item=>item.tagName==='IMG').length,0);

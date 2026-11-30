@@ -171,6 +171,22 @@
       const aiOpenPage=document.getElementById('aimt-ai-open-page-9');
       if(aiOpenPage)aiOpenPage.hidden=true;
       function scrollChat(){aiTranscript.scrollTop=aiTranscript.scrollHeight;}
+      function renderTicketText(element,text){
+        element.textContent='';
+        let start=0;
+        for(const match of text.matchAll(/\b[A-Z][A-Z0-9]+-\d+\b/g)){
+          const key=match[0];
+          const link=document.createElement('a');
+          link.href='https://amd.atlassian.net/browse/'+encodeURIComponent(key);
+          link.textContent=key;
+          link.target='_blank';
+          link.rel='noopener noreferrer';
+          link.className='aimt-jira-link';
+          element.append(text.slice(start,match.index),link);
+          start=match.index+key.length;
+        }
+        element.append(text.slice(start));
+      }
       function chatMessage(role,content,kind=''){
         const welcome=document.getElementById('aimt-ai-welcome');
         if(welcome)welcome.hidden=true;
@@ -267,7 +283,7 @@
           const result=document.createElement('td');const status=String(row.status||'Unknown');
           const badge=document.createElement('span');badge.className='aimt-chat-result-badge is-'+(colors.get(status)||'other');badge.textContent=label(status);
           const resultLink=recordLink('Result '+row.id,row.resultUrl);resultLink.className='aimt-chat-result-id';result.append(badge,resultLink);
-          if(Array.isArray(row.defects)&&row.defects.length){const defects=document.createElement('p');defects.className='aimt-chat-result-defects';defects.textContent=row.defects.join(', ');result.append(defects);}
+          if(Array.isArray(row.defects)&&row.defects.length){const defects=document.createElement('p');defects.className='aimt-chat-result-defects';renderTicketText(defects,row.defects.join(', '));result.append(defects);}
           const project=document.createElement('td');project.className='aimt-chat-project-cell';project.textContent=String(row.project||'Unspecified');
           const space=document.createElement('td');space.className='aimt-chat-space-cell';space.textContent=String(row.spaceId||9);
           line.append(test,project,space);
@@ -339,7 +355,7 @@
             new Promise((_,reject)=>{timeout=window.setTimeout(()=>{controller?.abort();reject(new Error('The AI service is taking too long. Please try again.'));},120000);})
           ]);
           pending.message.className='aimt-chat-message aimt-chat-message-assistant';
-          pending.text.textContent=data.answer;
+          renderTicketText(pending.text,data.answer);
           addAnswerDetails(pending.message,data,question);
           aiHistory.push({role:'user',content:question},{role:'assistant',content:data.answer.slice(0,12000)});
           if(aiHistory.length>6)aiHistory.splice(0,aiHistory.length-6);

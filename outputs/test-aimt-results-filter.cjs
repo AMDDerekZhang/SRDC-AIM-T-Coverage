@@ -109,6 +109,18 @@ assert(model.caseUrl({...linkFixture,r:0}).endsWith('&R=0'),'Revision zero is a 
 const fixtureResults=Array.from({length:30},(_,index)=>({id:900000+index,caseId:800000+index%3,name:'Fixture AIM-T '+index,v:1,r:index%2?0:null,status:index%2?'Failed':'Passed',project:index===29?null:'Fixture non-MDS',release:'Fixture release',label:'Fixture label',planId:700000,planName:'Fixture plan',instance:'Fixture instance',configurationId:600000,configuration:'Board: Fixture; OS: Fixture',date:'2026-01-01T00:00:00',tester:'Fixture',defects:[]}));
 const fixtureDefinitions=[{id:800000,name:'Fixture draft',status:'Draft',v:1,r:1,released:0,tool:'AIM-T',feature:'Fixture'},{id:800000,name:'Fixture released',status:'Released',v:0,r:0,released:null,tool:'AIM-T',feature:'Fixture'}];
 const ui=boot(undefined,{results:fixtureResults,definitions:fixtureDefinitions}),uiModel=ui.model;
+{
+  const row={...fixtureResults[0],defects:['SWDEV-610478','PLAT-211280']};
+  const ticketApp=boot(undefined,{results:[row],definitions:fixtureDefinitions});
+  const nodes=[ticketApp.elements['aimt-results-body-9']],links=[];
+  while(nodes.length){
+    const node=nodes.pop();
+    if(node.className==='aimt-jira-link')links.push(node);
+    nodes.push(...(node.children||[]));
+  }
+  assert.deepEqual(links.map(link=>link.textContent).sort(),['PLAT-211280','SWDEV-610478']);
+  assert(links.every(link=>link.href==='https://amd.atlassian.net/browse/'+link.textContent&&link.target==='_blank'&&link.rel==='noopener noreferrer'));
+}
 const project='Fixture non-MDS';
 assert.equal(uiModel.filterAndSort('results',uiModel.results,uiModel.normalizePart('results',{project:'Unspecified'})).length,1);
 assert.equal(uiModel.filterAndSort('results',uiModel.results,uiModel.normalizePart('results',{search:'800000'})).length,10,'Repeated case IDs must preserve historical executions');

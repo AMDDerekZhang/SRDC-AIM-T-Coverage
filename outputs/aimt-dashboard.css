@@ -271,6 +271,7 @@ body.aimt-standalone #aimt-space9-explorer { gap:19px; }
 .aimt-chat-result-table th { color:#4b607d;font-weight:600; }
 .aimt-chat-result-table th:first-child { width:auto; }
 .aimt-chat-result-table a { color:#234f8b;text-decoration:underline;text-underline-offset:2px; }
+.aimt-standalone a.aimt-jira-link { color:#234f8b;text-decoration:underline;text-underline-offset:2px; }
 .aimt-chat-result-table p { margin:5px 0 0; }
 .aimt-chat-result-scope,.aimt-chat-result-table details,.aimt-chat-result-defects { color:#586c88;font-size:12px; }
 .aimt-chat-result-table summary { cursor:pointer; }

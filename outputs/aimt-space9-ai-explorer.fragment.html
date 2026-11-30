@@ -159,6 +159,7 @@
   const planUrl = row => 'https://atm/atm/#/Spaces/'+(row.spaceId||9)+'/CoverageMapTestPlan/browse/(list:folder//detail:testPlan%7C'+row.planId+'%7CManual)';
   function el(tag,content,className) {const element=document.createElement(tag);if(content!==undefined)element.textContent=String(content);if(className)element.className=className;return element;}
   function link(label,url,className) {const a=el('a',label,className);a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a;}
+  function jiraLink(key) {return link(key,'https://amd.atlassian.net/browse/'+encodeURIComponent(key),'aimt-jira-link');}
   function cell(content,className) {const td=el('td',undefined,className);if(typeof content==='string'||typeof content==='number')td.textContent=String(content);else td.append(content);return td;}
   function statusLabel(status) {return String(status).replace(/([a-z])([A-Z])/g,'$1 $2');}
   function statusSlug(status) {return statusLabel(status).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');}
@@ -196,12 +197,23 @@
     if(row.configurationId!==null&&row.configurationId!==undefined&&row.configurationId!=='')details.append(el('div','Configuration '+row.configurationId,'text-small aimt-config-id'));
     return details;
   }
+  function linkedIssues(row){
+    let value=row.defects;if(typeof value==='string'){try{value=JSON.parse(value);}catch(_){}}
+    const values=Array.isArray(value)?value:[value];
+    return Array.from(new Set(values.filter(item=>typeof item==='string').flatMap(item=>item.match(/\b[A-Z][A-Z0-9]+-\d+\b/gi)||[]).map(id=>id.toUpperCase()))).sort();
+  }
   function resultRow(row) {
     const tr=el('tr');
     const caseContent=el('div',undefined,'aimt-case');caseContent.append(link(String(row.caseId),caseUrl(row),'aimt-case-id'),el('div',row.name,'aimt-case-name aimt-wrap'),el('div','v'+(row.v??0)+(row.r===null||row.r===undefined?'':' r'+row.r),'text-small aimt-version'));
     const releaseContent=el('div',row.release,'aimt-release aimt-wrap');if(row.label&&row.label!==row.release)releaseContent.append(el('div',row.label,'text-small aimt-label aimt-wrap'));
     const planContent=el('div',undefined,'aimt-plan');if(row.planId!==null&&row.planId!==undefined&&row.planId!=='')planContent.append(link(String(row.planId),planUrl(row),'aimt-plan-id'));planContent.append(el('div',(row.planName||'Unspecified').replace(/^\d+\s*\|\s*/,''),'aimt-plan-name aimt-wrap'));if(row.instance)planContent.append(el('div',row.instance,'text-small aimt-plan-instance aimt-wrap'));
-    const outcome=el('div',undefined,'aimt-outcome');outcome.append(statusBadge(row.status));if(row.defects) {let defects=row.defects;if(typeof defects==='string'){try{defects=JSON.parse(defects);}catch(_){}}if(Array.isArray(defects)&&defects.length)outcome.append(el('div',defects.join(', '),'text-small aimt-defects aimt-wrap'));}
+    const outcome=el('div',undefined,'aimt-outcome');outcome.append(statusBadge(row.status));
+    const tickets=linkedIssues(row);
+    if(tickets.length){
+      const defects=el('div',undefined,'text-small aimt-defects aimt-wrap');
+      tickets.forEach((key,index)=>{if(index)defects.append(', ');defects.append(jiraLink(key));});
+      outcome.append(defects);
+    }
     const date=el('time',displayDate(row.date),'aimt-date aimt-wrap');if(row.date){date.setAttribute('datetime',row.date);date.setAttribute('data-tooltip',row.date);date.setAttribute('aria-label','Executed '+row.date);}
     const executed=el('div',undefined,'aimt-executed');executed.append(date);if(row.tester)executed.append(el('div',row.tester,'text-small aimt-tester aimt-wrap'));
     tr.append(cell(el('span',row.id,'aimt-result-id'),'aimt-col-result'),cell(caseContent,'aimt-col-case'),cell('Space '+row.spaceId,'aimt-col-space'),cell(el('span',row.project,'aimt-project aimt-wrap'),'aimt-col-project'),cell(releaseContent,'aimt-col-release'),cell(planContent,'aimt-col-plan'),cell(configurationCell(row),'aimt-col-config'),cell(outcome,'aimt-col-outcome'),cell(executed,'aimt-col-date'));
