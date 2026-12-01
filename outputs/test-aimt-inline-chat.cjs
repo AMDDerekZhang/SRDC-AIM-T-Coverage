@@ -19,9 +19,10 @@ const question='Have we tested RZ616 on Medusa PI085?\nUse actual module evidenc
 const selectedState={view:'definitions',results:{search:'RZ616',project:'Medusa',release:'PI085',plan:'297198',status:'Passed'},definitions:{search:'BIOS',status:'Draft',tool:'DashCli',feature:'KVM'}};
 function event(type,options={}){return{type,defaultPrevented:false,preventDefault(){this.defaultPrevented=true;},...options};}
 class Element{
-  constructor(tag='div'){this.tagName=tag.toUpperCase();this.children=[];this.attributes={};this.listeners={};this.dataset={};this.value='';this._text='';this.hidden=false;this.disabled=false;this.className='';this.parentElement=null;this.scrollTop=0;this.scrollHeight=500;this.classList={toggle:()=>{}};}
+  constructor(tag='div'){this.tagName=tag.toUpperCase();this.children=[];this.attributes={};this.listeners={};this.dataset={};this.value='';this._text='';this.hidden=false;this.disabled=false;this.className='';this.parentElement=null;this.classList={toggle:()=>{}};}
   get textContent(){return this._text+this.children.map(node=>typeof node==='string'?node:node.textContent).join('');}
   set textContent(value){this._text=String(value);this.children=[];}
+  replaceChildren(...nodes){this.textContent='';this.append(...nodes);}
   set innerHTML(_){throw new Error('Chat content must not use innerHTML');}
   append(...nodes){for(const node of nodes){if(node&&typeof node==='object'){if(node.parentElement){const previous=node.parentElement.children.indexOf(node);if(previous>=0)node.parentElement.children.splice(previous,1);}node.parentElement=this;}this.children.push(node);}}
   setAttribute(key,value){this.attributes[key]=String(value);}
@@ -34,14 +35,35 @@ class Element{
   click(){this.dispatchEvent(event('click'));}
   remove(){if(this.parentElement){const index=this.parentElement.children.indexOf(this);if(index>=0)this.parentElement.children.splice(index,1);this.parentElement=null;}}
 }
+class Transcript extends Element{
+  constructor(){super();this.clientHeight=240;this.position=0;}
+  heightOf(message){return message.hidden?0:48+20*Math.floor(message.textContent.length/80);}
+  get scrollHeight(){return this.children.reduce((height,message)=>height+this.heightOf(message),0);}
+  get scrollTop(){return this.position;}
+  set scrollTop(value){this.position=Math.max(0,Math.min(value,this.scrollHeight-this.clientHeight));}
+  getBoundingClientRect(){return {top:90,bottom:90+this.clientHeight};}
+  append(...messages){
+    super.append(...messages);
+    for(const message of messages)message.getBoundingClientRect=()=>{
+      const previous=this.children.slice(0,this.children.indexOf(message));
+      const top=this.getBoundingClientRect().top-this.scrollTop+previous.reduce((height,row)=>height+this.heightOf(row),0);
+      return {top,bottom:top+this.heightOf(message)};
+    };
+  }
+}
 function descendants(node){return[node,...node.children.filter(item=>item&&typeof item==='object').flatMap(descendants)];}
 function byClass(node,name){return descendants(node).filter(item=>String(item.className).split(/\s+/).includes(name));}
 function response(body,{status=200,json}={}){return{ok:status>=200&&status<300,status,json:json??(async()=>body)};}
 async function flush(){for(let i=0;i<16;i++)await Promise.resolve();}
-function boot({protocol='http:',hostname='127.0.0.1',fetchImpl,withForm=true}={}){
+function boot({protocol='http:',hostname='127.0.0.1',fetchImpl,withForm=true,summaryGroups}={}){
   const elements={};
   const ids=['aimt-ai-window','aimt-ai-window-body','aimt-ai-minimize','aimt-ai-close','aimt-ai-launcher','aimt-ai-transcript','aimt-ai-welcome','aimt-ai-form-9','aimt-ai-question-9','aimt-ai-submit-9','aimt-ai-example-9','aimt-ai-feedback-9','aimt-ai-error-9','aimt-ai-open-page-9','aimt-ai-help-9','aimt-view-9','aimt-space9-explorer'];
   for(const id of ids)elements[id]=new Element();
+  if(summaryGroups){
+    for(const name of ['data','search','table','count','prev','next'])elements['aimt-project-summary-'+name]=new Element();
+    elements['aimt-project-summary-data'].textContent=JSON.stringify(summaryGroups);
+  }
+  elements['aimt-ai-transcript']=new Transcript();
   elements['aimt-ai-question-9'].value=question;
   elements['aimt-ai-submit-9'].textContent='Ask Me';
   elements['aimt-ai-welcome'].textContent='Ask about test coverage. Your answer will appear here.';
@@ -87,10 +109,75 @@ function parseCsv(text){
 }
 function payload(app,index=0){return JSON.parse(app.fetchCalls[index].options.body);}
 function messages(app){return byClass(app.transcript,'aimt-chat-message');}
+
+function verifyProjectSummary(){
+  const groups=[];
+  for(let project=1;project<=21;project++){
+    for(const release of ['PI0085','PI1000']){
+      groups.push({spaceId:9,project:'Project '+project,release,resultCount:2,statuses:{Passed:2},plans:[],
+        overviewProvisioning:{category:'Provisioning',verdict:'PASS',passedChecks:2,failedChecks:0},
+        overviewUnown:{category:'Unown',verdict:'NO RESULT',plannedCaseCount:1,passedChecks:0,failedChecks:0},
+        categoryCoverage:[{category:'Discover',verdict:'PASS',stepCases:1,titleOnlyCases:0,passedChecks:2,failedChecks:0}],
+        issues:['PLAT-'+(project*100+(release==='PI1000'?2:1))]});
+    }
+  }
+  const app=boot({summaryGroups:groups});
+  const control=name=>app.elements['aimt-project-summary-'+name];
+  const rows=()=>descendants(control('table')).filter(el=>el.tagName==='TR');
+  const projectNames=new Set();
+  let page=0;
+  do{
+    if(page++)control('next').click();
+    const [header,...body]=rows();
+    assert.deepEqual(header.children.map(cell=>cell.textContent),['Project','Release','AIM-T category coverage','Issues']);
+    assert(body.length>0);
+    for(let index=0;index<body.length;index+=2){
+      const first=body[index],second=body[index+1],projectCell=first.children[0];
+      assert.equal(Number(projectCell.rowSpan??projectCell.getAttribute('rowspan')),2,'Keep all releases of each project together');
+      assert.equal(first.children.length,4);
+      assert.equal(second?.children.length,3,'The second release shares the project cell');
+      const projectName=projectCell.textContent.match(/Project \d+/)?.[0];
+      assert(projectName&&!projectNames.has(projectName),'A project appears only once across all pages');
+      projectNames.add(projectName);
+      for(const row of [first,second]){
+        const [release,coverage,issues]=row.children.slice(-3);
+        const source=groups.find(group=>group.project===projectName&&release.textContent.includes(group.release));
+        assert(source);
+        assert(coverage.textContent.includes('Provisioning: PASS'));
+        assert(coverage.textContent.includes('Unown: NO RESULT'));
+        assert(coverage.textContent.includes('1 case with matching steps but no recorded step outcome'));
+        assert.match(coverage.textContent,/Discover/);
+        assert.match(coverage.textContent,/PASS/);
+        const verdict=descendants(coverage).find(node=>node.textContent==='PASS');
+        assert(verdict,'The category verdict is readable');
+        for(let node=verdict;node&&node!==coverage;node=node.parentElement){
+          assert(node.tagName!=='DETAILS'||node.open,'The category verdict is visible before opening any details');
+        }
+        const links=descendants(issues).filter(el=>el.tagName==='A');
+        assert.deepEqual(links.map(link=>link.href),source.issues.map(key=>'https://amd.atlassian.net/browse/'+key));
+      }
+    }
+    assert(page<=21,'The next page advances');
+  }while(!control('next').disabled);
+  assert(page>1);
+  assert.equal(projectNames.size,21);
+  function search(query){control('search').value=query;control('search').dispatchEvent(event('input'));}
+  search('Project 17 PI1000');
+  assert.equal(rows().length,2);
+  assert.match(rows()[1].textContent,/Project 17/);
+  assert.match(rows()[1].textContent,/PI1000/);
+  assert(!rows()[1].textContent.includes('PI0085'));
+  assert(control('prev').disabled&&control('next').disabled);
+  search('Missing project');
+  assert(!rows().some(row=>row.children.some(cell=>cell.textContent.includes('Project 17'))));
+  assert.match(control('count').textContent,/no .*match/i);
+}
 function assertPrivate(app){assert.equal(app.widgetWrites.length,0);assert.equal(app.storageWrites.length,0);for(const call of app.fetchCalls){assert.equal(call.url,'/api/chat');assert(!/\?/.test(call.url));assert(!Object.keys(call.options.headers??{}).some(key=>/authorization|api.key/i.test(key)));assert(!JSON.stringify(call.options).includes('Bearer '));}}
 
 module.exports=(async()=>{
   const checks=[];
+  verifyProjectSummary();
+  checks.push('four-column project summary with grouped releases, visible verdicts, scoped issue links and whole-project pagination');
   const html='<img src=x onerror=alert(1)>';
   const success=boot({fetchImpl:async()=>response({answer:'Yes, see the recorded results.\n'+html,sources:[{label:html,url:'https://atm/atm/#/Spaces/9/TestResults/10214810'},{label:'Unsafe JS',url:'javascript:alert(1)'},{label:'Unsafe data',url:'data:text/html,bad'},{label:'Unsafe auth',url:'https://user:secret@atm/'},{label:'Internal plan',url:'http://atm/atm/#/Spaces/9/TestPlan/297198'}],snapshotDate:'2026-11-26',provider:'Codex'})});
   assert.equal(success.fetchCalls.length,0,'Opening the page does not send a question');
@@ -273,6 +360,32 @@ module.exports=(async()=>{
   assert.equal(pending.elements['aimt-ai-submit-9'].disabled,false);
   assert.equal(pending.elements['aimt-ai-example-9'].disabled,false);
   checks.push('thinking indicator and disabled controls','form and direct-adapter concurrency guard','successful completion restores controls');
+
+  let finishTurn;
+  const longAnswer='Results from the requested ATM plan. '.repeat(180);
+  const scrolling=boot({fetchImpl:()=>new Promise(resolve=>{finishTurn=()=>resolve(response({answer:longAnswer}));})});
+  async function askAndWait(text){
+    scrolling.elements['aimt-ai-question-9'].value=text;
+    const completion=scrolling.submit();
+    await flush();
+    return {completion,question:messages(scrolling).at(-2)};
+  }
+  const earlier=await askAndWait('First question');
+  finishTurn();await earlier.completion;
+  const followUp=await askAndWait('Show the release breakdown');
+  const viewport=scrolling.transcript.getBoundingClientRect();
+  const beforeReply=followUp.question.getBoundingClientRect();
+  assert(scrolling.transcript.scrollTop>0,'A follow-up question below earlier results is brought into view');
+  assert(beforeReply.top>=viewport.top&&beforeReply.bottom<=viewport.bottom,'The whole question is visible while waiting');
+  finishTurn();await followUp.completion;
+  assert.equal(messages(scrolling).at(-1).children[1].textContent,longAnswer);
+  assert.equal(followUp.question.getBoundingClientRect().top,beforeReply.top,'A long answer keeps the question at the same screen position');
+  const lastTurn=await askAndWait('Show the failed cases');
+  scrolling.transcript.scrollTop=60;
+  finishTurn();await lastTurn.completion;
+  assert.equal(scrolling.transcript.scrollTop,60,'Receiving an answer preserves manual scrolling through older results');
+  assert(!descendants(scrolling.elements['aimt-ai-window']).some(node=>node.scrolled),'Chat replies must not scroll the surrounding dashboard');
+  checks.push('long answers preserve the question position and manual scrolling');
 
   const history=boot({fetchImpl:async(url,options,calls)=>response({answer:'Answer '+calls.length})});
   for(let i=1;i<=5;i++){history.elements['aimt-ai-question-9'].value='Question '+i;await history.submit();}

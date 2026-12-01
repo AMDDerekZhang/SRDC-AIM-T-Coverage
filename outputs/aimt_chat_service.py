@@ -17,7 +17,8 @@ import subprocess
 import tempfile
 import threading
 
-from aimt_categories import CATEGORY_NAMES, annotate_row, category_coverage, linked_issue_ids, summarize_category_results
+from aimt_categories import CATEGORY_NAMES, annotate_row, summarize_category_results
+from aimt_release_summary import plan_url, release_breakdown, release_group_key, release_groups
 
 RESULTS_FILE = "aimt-space9-execution-results-data.json"
 CASES_FILE = "aimt-test-cases-filter-data.json"
@@ -217,10 +218,6 @@ def scope_release(question, results):
         "strict": True}
 
 
-def release_group_key(row):
-    return (row.get("spaceId") or 9, row.get("project") or "Unspecified", row.get("release") or "Unspecified")
-
-
 def pack_snapshot(results, definitions, metadata):
     """Dictionary encoding keeps the complete scope in a bounded, compact prompt."""
     results = [annotate_row(row) for row in results]
@@ -252,20 +249,12 @@ def pack_snapshot(results, definitions, metadata):
         groups[field] = [{"value": value, "resultCount": len(items),
                           "statuses": dict(collections.Counter(item.get("status", "Unknown") for item in items))}
                          for value, items in sorted(grouped.items(), key=lambda entry: str(entry[0]))]
-    release_outcomes = collections.defaultdict(collections.Counter)
-    release_rows = collections.defaultdict(list)
     cohorts = collections.defaultdict(list)
     for row in results:
         match = re.search(r"(?:^| · )WLAN: (.*?)(?= · [A-Za-z][A-Za-z ]*: |$)", str(row.get("configuration") or ""))
         wlan = match.group(1) if match else "Unspecified"
         scope = release_group_key(row)
-        release_outcomes[scope][row.get("status") or "Unknown"] += 1
-        release_rows[scope].append(row)
         cohorts[(*scope, wlan, row.get("configuration") or "Unspecified")].append(row)
-    release_groups = [{"groupId": group_id, "spaceId": space, "project": project, "release": release,
-                       "resultCount": sum(statuses.values()), "statuses": dict(statuses),
-                       **category_coverage(release_rows[(space, project, release)])}
-                      for group_id, ((space, project, release), statuses) in enumerate(sorted(release_outcomes.items()), 1)]
     hardware_groups = [{"spaceId": key[0], "project": key[1], "release": key[2], "wlan": key[3], "configuration": key[4], "resultCount": len(items),
                         "caseCount": len({row.get("caseId") for row in items}),
                         "statuses": dict(collections.Counter(row.get("status", "Unknown") for row in items)),
@@ -277,7 +266,7 @@ def pack_snapshot(results, definitions, metadata):
                        "resultCaseCount": len({row.get("caseId") for row in results}),
                        "planCount": len({(row.get("spaceId") or 9, row.get("planId")) for row in results if row.get("planId") is not None}),
                        "statuses": dict(collections.Counter(row.get("status", "Unknown") for row in results))},
-            "aggregateGroups": groups, "releaseGroups": release_groups, "projectReleaseWlanGroups": hardware_groups, "strings": strings,
+            "aggregateGroups": groups, "releaseGroups": release_groups(results), "projectReleaseWlanGroups": hardware_groups, "strings": strings,
             "categoryNames": list(CATEGORY_NAMES),
             "categoryGroups": [{**group,
                                 "caseCount": len({row["id"] for row in definitions if group["category"] in row["categories"]}),
@@ -362,36 +351,6 @@ def run_codex(prompt, runner=subprocess.run, executable_finder=find_codex):
     return {"answer": result["answer"].strip()[:MAX_ANSWER], "sources": result["sources"][:24],
             "resultIds": result.get("resultIds", []), "moreResults": result.get("moreResults") is True,
             "summaryGroupIds": result.get("summaryGroupIds", [])}
-
-
-def plan_url(row):
-    return "https://atm/atm/#/Spaces/%s/CoverageMapTestPlan/browse/(list:folder//detail:testPlan%%7C%s%%7CManual)" % (row.get("spaceId") or 9, row["planId"])
-
-
-def release_breakdown(groups, results):
-    if not groups:
-        return []
-    plans_by_group = {release_group_key(group): {} for group in groups}
-    issues_by_group = collections.defaultdict(set)
-    for row in results:
-        scope = release_group_key(row)
-        plans = plans_by_group.get(scope)
-        if plans is None:
-            continue
-        issues_by_group[scope].update(linked_issue_ids(row.get("defects")))
-        plan_id = row.get("planId")
-        if type(plan_id) is not int or plan_id <= 0:
-            continue
-        name = row.get("planName") or ""
-        if plan_id not in plans or (name and not plans[plan_id]["name"]):
-            plans[plan_id] = {"id": plan_id, "name": name, "url": plan_url(row)}
-    breakdown = []
-    for group in groups:
-        scope = release_group_key(group)
-        plans = plans_by_group[scope]
-        breakdown.append({**group, "plans": [plans[plan_id] for plan_id in sorted(plans)],
-                          "issues": sorted(issues_by_group[scope])})
-    return breakdown
 
 
 def validated_sources(proposed, results, definitions):

@@ -29,9 +29,43 @@ def step_text(value):
     return re.sub(r"[\s_\u2010-\u2014-]+", " ", text.casefold()).strip()
 
 
+PROVISIONING_ACTION = re.compile(
+    r"\b(?:reprovision|provision|take ownership of) (?:the |a )?(?:aim t |target |client |host )?"
+    r"(?:system|device|platform|machine|sut|target|client)\b|"
+    r"\b(?:create|generate|apply|run|install|deploy|import|validate|verify|check)(?:d|s)? "
+    r"(?:the |a |an )?(?:(?:aim t|default type|ma type|wireless|wifi|wi fi|cloud) )?(?:provision|provisioning) (?:package|profile|status)\b|"
+    r"\b(?:verify|confirm|check) (?:that )?(?:the )?(?:target|device|system|sut) "
+    r"(?:is|was|gets) (?:successfully )?(?:re)?provisioned\b"
+)
+PROVISIONING_COMMAND = re.compile(r"\baim ?t ?provisioningapp(?:\.exe)?\s+i\s+\S")
+UNOWN_ACTION = re.compile(
+    r"\b(?:un ?own|un ?provision|deprovision) (?:the |a )?(?:aim t |target |client )?"
+    r"(?:system|device|platform|machine|sut|target|client)\b|"
+    r"\b(?:click|select|invoke|run|perform|execute|choose|enable|change|set) (?:the |an? )?"
+    r"(?:aim t )?(?:un ?own|un ?provision|deprovision)(?:ing)?\b|"
+    r"\b(?:clear|remove|release) (?:the )?(?:(?:aim t |device )?ownership|provision(?:ed|ing) data)\b|"
+    r"\b(?:reset|restore|return) (?:the )?(?:aim t|manageability|management controller) "
+    r"(?:settings? )?to (?:the )?(?:factory defaults?|unowned state)\b"
+)
+OWNERSHIP_EXPECTATIONS = {
+    "Provisioning": re.compile(
+        r"\b(?:provision(?:ing)? (?:operation|configuration)|(?:re)?provisioning) "
+        r"(?:(?:is|was|should be|can be|can be performed|completed?|completes?) )*success(?:ful(?:ly)?)?\b|"
+        r"\b(?:provision|provisioning) package (?:is |was |should be )?(?:created|applied|installed|deployed) successfully\b"
+    ),
+    "Unown": re.compile(
+        r"(?:^|[.!;:]\s*)(?:the )?(?:aim t |target )?(?:device|system|target|sut|platform) "
+        r"(?:is|was|becomes?|gets?|should (?:be|become)|returns? to) "
+        r"(?:successfully )?(?:unowned|unprovisioned|deprovisioned)(?: state)?\b|"
+        r"\b(?:provision(?:ed|ing) data|ownership) (?:is |was |should be )?(?:cleared|removed|released)\b|"
+        r"\b(?:unown|unprovision|deprovision)(?:ing)? (?:is |was |completed )?success(?:ful(?:ly)?)?\b"
+    ),
+}
+
+
 def review_steps(steps, source):
     """Retain only matching step positions and tool names, never raw ATM instructions."""
-    evidence, tools = {}, {}
+    evidence, tools, provisioning, unown = {}, {}, [], []
     ordered = sorted(steps, key=lambda step: step.get("StepOrder") or 0)
     for number, step in enumerate(ordered, 1):
         action = step_text(" ".join(str(step.get(field) or "") for field in ("Name", "StepName", "Description")))
@@ -40,6 +74,15 @@ def review_steps(steps, source):
         # An explicit check in the expectation still counts in a setup step.
         setup = re.search(r"before the test.{0,35}confirm with project lead|prerequisite|environment and applicability", action)
         text = expected if setup else action + " " + expected
+        # A setup step may actually run the installer; a package setting used
+        # later by a KVM check or a prerequisite state alone is not a test of it.
+        if (PROVISIONING_ACTION.search(text) or PROVISIONING_COMMAND.search(action)
+                or OWNERSHIP_EXPECTATIONS["Provisioning"].search(expected)):
+            provisioning.append(number)
+        name = step_text(step.get("StepName") or step.get("Name"))
+        if (UNOWN_ACTION.search(text) or OWNERSHIP_EXPECTATIONS["Unown"].search(expected)
+                or re.fullmatch(r"(?:aim t )?(?:un ?own|un ?provision|deprovision)(?: test)?", name or action)):
+            unown.append(number)
         text = re.sub(r"(?:similar (?:as|to)|rather than|unlike) (?:standard )?(?:bios|os)\s*kvm\b", " ", text)
         hits = []
         if re.search(r"\b(?:re)?discover(?:ed|y|ing|info|able|s)?\b", text):
@@ -70,7 +113,8 @@ def review_steps(steps, source):
                     hits.append("Tools")
         for category in hits:
             evidence.setdefault(category, []).append(number)
-    review = {"source": source, "stepCount": len(steps), "matches": evidence, "tools": tools}
+    review = {"source": source, "stepCount": len(steps), "matches": evidence, "tools": tools,
+              "provisioningSteps": provisioning, "unownSteps": unown}
     if source == "result":
         review["outcomes"] = [step.get("Status") or "Unknown" for step in ordered]
         review["stepIssues"] = {str(i): linked_issue_ids(step["Defects"])
@@ -177,15 +221,18 @@ VERDICT_ORDER = (("Failed", "FAIL"), ("Defect", "FAIL"), ("Passed", "PASS"), ("B
                  ("NotApplicable", "N/A"))
 
 
+def step_observations(review, positions):
+    outcomes = review.get("outcomes", []) if review.get("source") == "result" else []
+    for position in dict.fromkeys(positions):
+        if 1 <= position <= len(outcomes) and outcomes[position - 1] not in ("Unknown", "", None):
+            yield position, outcomes[position - 1], review.get("stepIssues", {}).get(str(position), [])
+
+
 def category_observations(row, category):
     review = row.get("stepReview") or {}
-    outcomes = review.get("outcomes", []) if review.get("source") == "result" else []
-    observed = False
-    for position in dict.fromkeys(review.get("matches", {}).get(category, [])):
-        if 1 <= position <= len(outcomes) and outcomes[position - 1] not in ("Unknown", "", None):
-            observed = True
-            yield position, outcomes[position - 1], review.get("stepIssues", {}).get(str(position), [])
-    if not observed and row["categories"] == [category]:
+    observations = list(step_observations(review, review.get("matches", {}).get(category, [])))
+    yield from observations
+    if not observations and row["categories"] == [category]:
         yield None, row.get("status"), linked_issue_ids(row.get("defects"))
 
 
@@ -206,7 +253,57 @@ def failure_scenarios(row, position, issues):
         yield label, tuple(keys)
 
 
-def category_coverage(rows):
+def category_outcome(name, counts, failures):
+    passed = counts["Passed"]
+    failed = sum(counts[status] for status in FAILURE_STATUSES)
+    verdict = ("MIXED" if passed and failed else
+               next((label for status, label in VERDICT_ORDER if counts[status]), "NO RESULT"))
+    scenarios = [{"label": label, "issues": list(keys), "failedChecks": total}
+                 for (label, keys), total in sorted(failures.items())]
+    return {"category": name, "verdict": verdict, "passedChecks": passed, "failedChecks": failed,
+            "failureScenarios": scenarios, "failureIssues": sorted({key for _, keys in failures for key in keys})}
+
+
+def ownership_outcome(rows, category, position_field, action_pattern):
+    """Use recorded execution-step outcomes; older snapshots retained only selected step headings."""
+    counts, failures = Counter(), Counter()
+    matching_cases, observed_cases = set(), set()
+    incomplete = False
+    for row in rows:
+        review = row.get("stepReview") or {}
+        # The earlier provisioning-only classifier combined provisioning and
+        # unprovisioning. Its positions cannot distinguish the two operations.
+        positions = review.get(position_field) if "unownSteps" in review else None
+        if positions is None:
+            positions = [int(pos) for pos, label in review.get("stepScenarios", {}).items()
+                         if pos.isdecimal() and action_pattern.search(step_text(label))]
+            incomplete = True
+        if review.get("source") != "result" or not review.get("stepCount"):
+            incomplete = True
+        if positions:
+            matching_cases.add(row["caseId"])
+        for position, status, issues in step_observations(review, positions):
+            observed_cases.add(row["caseId"])
+            counts[status] += 1
+            if status in FAILURE_STATUSES:
+                failures.update(failure_scenarios(row, position, issues))
+    outcome = category_outcome(category, counts, failures)
+    if incomplete and not counts:
+        outcome["verdict"] = "NOT ASSESSED"
+    outcome["partialAssessment"] = incomplete
+    outcome["plannedCaseCount"] = len(matching_cases - observed_cases)
+    return outcome
+
+
+def overview_provisioning(rows):
+    return ownership_outcome(rows, "Provisioning", "provisioningSteps", PROVISIONING_ACTION)
+
+
+def overview_unown(rows):
+    return ownership_outcome(rows, "Unown", "unownSteps", UNOWN_ACTION)
+
+
+def category_coverage(rows, *, include_ownership=False):
     """Summarize category evidence and outcomes within one space/project/release."""
     backed = {name: set() for name in CATEGORY_NAMES}
     inferred = {name: set() for name in CATEGORY_NAMES}
@@ -232,19 +329,15 @@ def category_coverage(rows):
             if name == "Tools":
                 tools.update(review.get("tools") or named_tools(step_text(_title(row))))
     assigned = set().union(*backed.values(), *inferred.values())
+    if include_ownership:
+        for row in rows:
+            review = row.get("stepReview") or {}
+            if review.get("provisioningSteps") or review.get("unownSteps"):
+                assigned.add(row["caseId"])
     coverage = []
     for name in CATEGORY_NAMES:
-        counts = statuses[name]
-        passed = counts["Passed"]
-        failed = sum(counts[status] for status in FAILURE_STATUSES)
-        verdict = ("MIXED" if passed and failed else
-                   next((label for status, label in VERDICT_ORDER if counts[status]), "NO RESULT"))
-        scenarios = [{"label": label, "issues": list(keys), "failedChecks": total}
-                     for (label, keys), total in sorted(failures[name].items())]
-        coverage.append({"category": name, "stepCases": len(backed[name]),
-                         "titleOnlyCases": len(inferred[name] - backed[name]), "verdict": verdict,
-                         "passedChecks": passed, "failedChecks": failed, "failureScenarios": scenarios,
-                         "failureIssues": sorted({key for _, keys in failures[name] for key in keys})})
+        coverage.append({**category_outcome(name, statuses[name], failures[name]), "stepCases": len(backed[name]),
+                         "titleOnlyCases": len(inferred[name] - backed[name])})
     return {"categoryCoverage": coverage, "coverageTools": sorted(tools), "uncategorizedCases": len(cases - assigned)}
 
 

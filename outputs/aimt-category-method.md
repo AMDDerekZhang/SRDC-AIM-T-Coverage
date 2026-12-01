@@ -10,6 +10,8 @@ In the 26 November 2026 result snapshot, the review covered 570 distinct catalog
 
 The analysis JSON records the source, number of steps inspected, matching positions for each category, and identified management tools in each row's `stepReview`. Definition evidence can be located by case ID, version, and revision. Result evidence can be located by result ID. The dashboard retains the category evidence and step references. ATM holds the full instructions.
 
+The project summary also tracks Provisioning and Unown. It reads the actions and expected outcomes for each step, including provisioning-package creation or installation, taking ownership, explicit unprovisioning, and clearing provisioned data. A prerequisite that merely calls for an already-provisioned system does not establish a check. Each function uses the outcomes and tickets from its matching execution steps. A matching case definition without a recorded step outcome provides planned coverage. The case links below the summary identify matching versions, revisions, and step positions across the catalogue.
+
 ## Reading a release row
 
 Each category shows an outcome across recorded runs in that space, project and release. MIXED means that some checks passed and others failed. PASS means at least one check passed with no recorded failures. FAIL means a failure was recorded with no passing checks. Failed and Defect both count as failures. Each matching result step counts once per run and category. A retry is a separate run. Skipped and pending checks are excluded from the pass and fail counts.

@@ -29,6 +29,23 @@
           <article class="metric-card metric-attention"><span class="metric-label">Failed · Blocked · Defect</span><strong>__EXCEPTION_COUNT__</strong><span class="metric-description">Historical result records</span></article>
         </div>
         <section class="outcomes-panel" aria-labelledby="outcomes-heading"><div class="outcomes-header"><h2 id="outcomes-heading">Result snapshot</h2><p>Historical records, including Source plans</p></div><div class="outcome-list">__OUTCOME_BUTTONS__</div></section>
+        <section id="aimt-project-summary" class="project-summary" aria-labelledby="aimt-project-summary-title">
+          <header class="project-summary-header">
+            <h2 id="aimt-project-summary-title">Project summary</h2>
+            <label for="aimt-project-summary-search">Find a project or release
+              <input id="aimt-project-summary-search" type="search" placeholder="e.g. Medusa PI100" autocomplete="off">
+            </label>
+          </header>
+          <div id="aimt-project-summary-table" class="project-summary-scroll" role="region" aria-labelledby="aimt-project-summary-title" tabindex="0"></div>
+          <div class="project-summary-footer">
+            <span id="aimt-project-summary-count" role="status"></span>
+            <div>
+              <button id="aimt-project-summary-prev" class="btn" type="button" aria-label="Previous project summary page">Previous</button>
+              <button id="aimt-project-summary-next" class="btn" type="button" aria-label="Next project summary page">Next</button>
+            </div>
+          </div>
+          __OWNERSHIP_CATALOGUE__
+        </section>
       </section>
       <section class="explorer-workspace" id="explorer-workspace" aria-label="Search and explore test evidence">
         __EXPLORER_FRAGMENT__
@@ -162,6 +179,233 @@
         }
       }catch(_){}
     }
+    function renderTicketText(element,text){
+      element.textContent='';
+      let start=0;
+      for(const match of text.matchAll(/\b[A-Z][A-Z0-9]+-\d+\b/g)){
+        const key=match[0];
+        const link=document.createElement('a');
+        link.href='https://amd.atlassian.net/browse/'+encodeURIComponent(key);
+        link.textContent=key;
+        link.target='_blank';
+        link.rel='noopener noreferrer';
+        link.className='aimt-jira-link';
+        element.append(text.slice(start,match.index),link);
+        start=match.index+key.length;
+      }
+      element.append(text.slice(start));
+    }
+    function recordLink(text,value){
+      let url;try{url=new URL(value);}catch(_){}
+      const safe=url&&['https:','http:'].includes(url.protocol)&&!url.username&&!url.password;
+      const element=document.createElement(safe?'a':'span');element.textContent=text;
+      if(safe){element.href=url.href;element.target='_blank';element.rel='noopener noreferrer';}
+      return element;
+    }
+    function categoryOutcome(item,tools,foldFailures=false){
+      const line=document.createElement('li'),badge=document.createElement('strong');
+      const name=item.category==='Tools'&&tools?.length?'Tools ('+tools.join(', ')+')':item.category;
+      const verdict=item.verdict||'NO RESULT';
+      const color={PASS:'passed',MIXED:'mixed',FAIL:'failed',BLOCKED:'blocked',PENDING:'pending'}[verdict]||'other';
+      badge.className='aimt-chat-result-badge is-'+color;badge.textContent=verdict;
+      if(item.partialAssessment)badge.title='This snapshot has incomplete step evidence for '+name+'.';
+      line.append(name+': ',badge);
+      const {passedChecks,failedChecks}=item;
+      if(Number.isInteger(passedChecks)&&Number.isInteger(failedChecks)&&passedChecks+failedChecks>0){
+        const counts=document.createElement('span');counts.className='aimt-chat-check-count';
+        const parts=[];
+        if(passedChecks)parts.push(passedChecks+' passed');
+        if(failedChecks)parts.push(failedChecks+' failed');
+        counts.textContent=' · '+parts.join(', ');line.append(counts);
+      }
+      if(item.partialAssessment&&verdict!=='NOT ASSESSED'){
+        const note=document.createElement('small');note.textContent='Partial step evidence';line.append(note);
+      }
+      if(item.plannedCaseCount){
+        const note=document.createElement('small');
+        note.textContent=item.plannedCaseCount+' case'+(item.plannedCaseCount===1?'':'s')+' with matching steps but no recorded step outcome';
+        line.append(note);
+      }
+      if(verdict!=='FAIL'&&verdict!=='MIXED')return line;
+      const scenarios=item.failureScenarios?.length?item.failureScenarios:[{label:'Scenario unavailable',issues:item.failureIssues}];
+      let container=line;
+      if(foldFailures){
+        container=detailGroup(scenarios.length===1?'Failed scenario':scenarios.length+' failed scenarios');
+        line.append(container);
+      }
+      for(const [index,scenario] of scenarios.entries()){
+        if(index===2&&!foldFailures){
+          const more=document.createElement('details'),summary=document.createElement('summary');
+          const remaining=scenarios.length-index;
+          summary.textContent=remaining+' more failed scenario'+(remaining===1?'':'s');
+          more.append(summary);line.append(more);container=more;
+        }
+        const detail=document.createElement('div');detail.className='aimt-chat-failed-scenario';
+        detail.append('Failed: '+scenario.label);
+        if(scenario.issues?.length){
+          const tickets=document.createElement('span');renderTicketText(tickets,scenario.issues.join(', '));
+          detail.append(' · ',tickets);
+        }else{detail.append(' (no linked issue)');}
+        if(scenarios.length>1&&Number.isInteger(scenario.failedChecks)){
+          detail.append(' · '+scenario.failedChecks+' failed check'+(scenario.failedChecks===1?'':'s'));
+        }
+        container.append(detail);
+      }
+      return line;
+    }
+    function releaseStatusColumns(groups){
+      const outcomes=new Set(groups.flatMap(group=>Object.keys(group.statuses)));
+      const order=['Passed','Failed','Blocked','Defect','Cancelled','NotApplicable','Pending','Not Started'];
+      return [...order.filter(status=>outcomes.has(status)),...[...outcomes].filter(status=>!order.includes(status)).sort()];
+    }
+    function detailGroup(label){
+      const details=document.createElement('details'),summary=document.createElement('summary');
+      summary.textContent=label;details.append(summary);
+      return details;
+    }
+    function planList(group){
+      const list=document.createElement('ul');list.className='aimt-chat-release-plans';
+      for(const plan of group.plans){
+        const label='Plan '+plan.id;
+        const link=recordLink([label,plan.name].filter(Boolean).join(' · '),plan.url);
+        link.setAttribute('aria-label',[label,'Space '+group.spaceId,group.project,group.release,plan.name].filter(Boolean).join(' · '));
+        const item=document.createElement('li');item.append(link);list.append(item);
+      }
+      return list;
+    }
+    function addReleaseBreakdown(container,groups){
+      if(!Array.isArray(groups)||!groups.length)return;
+      const statuses=releaseStatusColumns(groups);
+      const table=document.createElement('table');table.className='aimt-chat-release-table';
+      const caption=document.createElement('caption');caption.textContent='Results by space, project and release';
+      const head=document.createElement('thead'),header=document.createElement('tr');
+      for(const title of ['Space','Project','Release','Records',...statuses,'ATM plans','Issues','AIM-T category coverage']){
+        const th=document.createElement('th');th.setAttribute('scope','col');
+        th.textContent=title==='NotApplicable'?'Not applicable':title;
+        if(title==='AIM-T category coverage'){
+          const units=document.createElement('small');units.className='aimt-chat-category-units';
+          units.textContent='Counts show passed and failed checks.';th.append(units);
+        }
+        header.append(th);
+      }
+      head.append(header);
+      const body=document.createElement('tbody');
+      for(const group of groups){
+        const row=document.createElement('tr');
+        for(const value of [group.spaceId,group.project,group.release,group.resultCount,...statuses.map(status=>group.statuses[status]??0)]){
+          const cell=document.createElement('td');cell.textContent=String(value);row.append(cell);
+        }
+        const planCell=document.createElement('td');
+        if(group.plans?.length){
+          planCell.append(planList(group));
+        }else{planCell.textContent='—';}
+        const issueCell=document.createElement('td');issueCell.className='aimt-chat-release-issues';
+        if(group.issues?.length)renderTicketText(issueCell,group.issues.join('\n'));
+        else issueCell.textContent=Array.isArray(group.issues)?'None linked':'—';
+        const coverageCell=document.createElement('td');
+        if(Array.isArray(group.categoryCoverage)){
+          const list=document.createElement('ul');list.className='aimt-chat-category-outcomes';
+          for(const item of group.categoryCoverage){
+            list.append(categoryOutcome(item,group.coverageTools));
+          }
+          coverageCell.append(list);
+          if(group.uncategorizedCases){const note=document.createElement('small');note.textContent='Cases without a category: '+group.uncategorizedCases;coverageCell.append(note);}
+        }else{coverageCell.textContent='—';}
+        row.append(planCell,issueCell,coverageCell);
+        body.append(row);
+      }
+      table.append(caption,head,body);
+      const scroll=document.createElement('div');scroll.className='aimt-chat-table-scroll';scroll.append(table);container.append(scroll);
+    }
+    function projectSummaryTable(projects){
+      const table=document.createElement('table');table.className='project-coverage-table';
+      table.setAttribute('aria-labelledby','aimt-project-summary-title');
+      const head=document.createElement('thead'),header=document.createElement('tr');
+      for(const title of ['Project','Release','AIM-T category coverage','Issues']){
+        const cell=document.createElement('th');cell.setAttribute('scope','col');cell.textContent=title;header.append(cell);
+      }
+      head.append(header);table.append(head);
+      for(const [project,releases] of projects){
+        const body=document.createElement('tbody');
+        for(const [index,group] of releases.entries()){
+          const row=document.createElement('tr');
+          if(index===0){
+            const cell=document.createElement('th');cell.setAttribute('scope','rowgroup');
+            const name=document.createElement('span');name.textContent=project;
+            cell.rowSpan=releases.length;cell.append(name);row.append(cell);
+          }
+          const release=document.createElement('th');release.setAttribute('scope','row');release.textContent=group.release;
+          const space=document.createElement('small');space.textContent='Space '+group.spaceId;release.append(space);
+          const evidence=detailGroup(group.resultCount+' record'+(group.resultCount===1?'':'s'));
+          const outcomes=document.createElement('p');
+          outcomes.textContent=releaseStatusColumns([group]).map(status=>group.statuses[status]+' '+(status==='NotApplicable'?'not applicable':status.toLowerCase())).join(' · ');
+          evidence.append(outcomes);
+          if(group.plans?.length)evidence.append(planList(group));
+          release.append(evidence);
+
+          const coverage=document.createElement('td'),list=document.createElement('ul');
+          list.className='aimt-chat-category-outcomes';
+          const categories=(group.categoryCoverage||[]).filter(item=>item.stepCases||item.titleOnlyCases||(item.verdict&&item.verdict!=='NO RESULT'));
+          categories.unshift(...[group.overviewProvisioning,group.overviewUnown].filter(Boolean));
+          for(const item of categories)list.append(categoryOutcome(item,group.coverageTools,true));
+          if(categories.length)coverage.append(list);
+          else coverage.textContent='No category evidence';
+          if(group.uncategorizedCases){
+            const note=document.createElement('small');note.textContent='Cases without a category: '+group.uncategorizedCases;coverage.append(note);
+          }
+          const issues=document.createElement('td');issues.className='project-coverage-issues';
+          const tickets=new Set(group.issues||[]);
+          for(const item of categories)for(const key of item.failureIssues||[])tickets.add(key);
+          if(tickets.size)renderTicketText(issues,[...tickets].sort().join('\n'));
+          else issues.textContent='None linked';
+          row.append(release,coverage,issues);body.append(row);
+        }
+        table.append(body);
+      }
+      return table;
+    }
+    const summaryData=document.getElementById('aimt-project-summary-data');
+    if(summaryData){
+      const groups=JSON.parse(summaryData.textContent);
+      const compare=new Intl.Collator('en',{numeric:true,sensitivity:'base'});
+      groups.sort((a,b)=>(a.project==='Unspecified')-(b.project==='Unspecified')||
+        compare.compare(a.project,b.project)||compare.compare(a.release,b.release)||a.spaceId-b.spaceId);
+      const search=document.getElementById('aimt-project-summary-search');
+      const table=document.getElementById('aimt-project-summary-table');
+      const count=document.getElementById('aimt-project-summary-count');
+      const previous=document.getElementById('aimt-project-summary-prev'),next=document.getElementById('aimt-project-summary-next');
+      const projectsPerPage=4;
+      let page=0;
+      function renderProjectSummary(){
+        const terms=search.value.toLowerCase().split(/[\s/]+/).filter(Boolean);
+        const matches=groups.filter(group=>{
+          const scope=('Space '+group.spaceId+' '+group.project+' '+group.release).toLowerCase();
+          return terms.every(term=>scope.includes(term));
+        });
+        const releasesByProject=new Map();
+        for(const group of matches){
+          if(!releasesByProject.has(group.project))releasesByProject.set(group.project,[]);
+          releasesByProject.get(group.project).push(group);
+        }
+        const projects=[...releasesByProject];
+        const start=page*projectsPerPage,end=Math.min(start+projectsPerPage,projects.length);
+        table.replaceChildren();
+        if(projects.length){
+          table.append(projectSummaryTable(projects.slice(start,end)));
+          const records=matches.reduce((sum,group)=>sum+group.resultCount,0);
+          const range=start+1===end?String(end):(start+1)+'–'+end;
+          count.textContent=range+' of '+projects.length+' project'+(projects.length===1?'':'s')+' · '+records.toLocaleString('en-US')+' result record'+(records===1?'':'s');
+        }else{
+          count.textContent=groups.length?'No projects or releases match your search.':'No result records in this snapshot.';
+        }
+        table.scrollTop=0;table.scrollLeft=0;
+        previous.disabled=page===0;next.disabled=end===projects.length;
+      }
+      search.addEventListener('input',()=>{page=0;renderProjectSummary();});
+      previous.addEventListener('click',()=>{page--;renderProjectSummary();});
+      next.addEventListener('click',()=>{page++;renderProjectSummary();});
+      renderProjectSummary();
+    }
     const aiTranscript=document.getElementById('aimt-ai-transcript');
     if(aiTranscript){
       const aiHistory=[];
@@ -170,23 +414,6 @@
       if(aiHelp)aiHelp.textContent='Ask a question to see the answer here, with links to the ATM evidence.';
       const aiOpenPage=document.getElementById('aimt-ai-open-page-9');
       if(aiOpenPage)aiOpenPage.hidden=true;
-      function scrollChat(){aiTranscript.scrollTop=aiTranscript.scrollHeight;}
-      function renderTicketText(element,text){
-        element.textContent='';
-        let start=0;
-        for(const match of text.matchAll(/\b[A-Z][A-Z0-9]+-\d+\b/g)){
-          const key=match[0];
-          const link=document.createElement('a');
-          link.href='https://amd.atlassian.net/browse/'+encodeURIComponent(key);
-          link.textContent=key;
-          link.target='_blank';
-          link.rel='noopener noreferrer';
-          link.className='aimt-jira-link';
-          element.append(text.slice(start,match.index),link);
-          start=match.index+key.length;
-        }
-        element.append(text.slice(start));
-      }
       function chatMessage(role,content,kind=''){
         const welcome=document.getElementById('aimt-ai-welcome');
         if(welcome)welcome.hidden=true;
@@ -195,7 +422,7 @@
         message.setAttribute('aria-label',role==='user'?'Your question':kind==='error'?'Assistant error':'Assistant answer');
         const label=document.createElement('p');label.className='aimt-chat-message-label';label.textContent=role==='user'?'You':'Coverage assistant';
         const text=document.createElement('div');text.className='aimt-chat-message-text';text.textContent=content;
-        message.append(label,text);aiTranscript.append(message);scrollChat();
+        message.append(label,text);aiTranscript.append(message);
         return {message,text};
       }
       function wlanValue(row){
@@ -226,13 +453,6 @@
         const records=[['Test case ID','Test case','Project','Space',...columns,'Result','Result ID','Release','Configuration','Defects','Execution date','Case URL','Result URL','Snapshot date'],
           ...rows.map(row=>[row.caseId,row.name,row.project||'Unspecified',row.spaceId||9,...columns.map(column=>hardwareValue(row,column)),row.status,row.id,row.release,row.configuration,Array.isArray(row.defects)?row.defects.join('; '):'',row.date,row.caseUrl,row.resultUrl,snapshotDate])];
         return '\uFEFF'+records.map(record=>record.map(cell).join(',')).join('\r\n')+'\r\n';
-      }
-      function recordLink(text,value){
-        let url;try{url=new URL(value);}catch(_){}
-        const safe=url&&['https:','http:'].includes(url.protocol)&&!url.username&&!url.password;
-        const element=document.createElement(safe?'a':'span');element.textContent=text;
-        if(safe){element.href=url.href;element.target='_blank';element.rel='noopener noreferrer';}
-        return element;
       }
       function addResultDetails(message,data,question){
         const rows=Array.isArray(data.caseResults)?data.caseResults.filter(row=>row&&Number.isSafeInteger(row.id)&&Number.isSafeInteger(row.caseId)).slice(0,200):[];
@@ -294,97 +514,6 @@
         if(data.moreResults===true){const note=document.createElement('p');note.className='aimt-chat-result-count';note.textContent='Showing selected records. Use the main results table to explore the full list.';block.append(note);}
         message.append(block);
       }
-      function categoryOutcome(item,tools){
-        const line=document.createElement('li'),badge=document.createElement('strong');
-        const name=item.category==='Tools'&&tools?.length?'Tools ('+tools.join(', ')+')':item.category;
-        const verdict=item.verdict||'NO RESULT';
-        const color={PASS:'passed',MIXED:'mixed',FAIL:'failed',BLOCKED:'blocked',PENDING:'pending'}[verdict]||'other';
-        badge.className='aimt-chat-result-badge is-'+color;badge.textContent=verdict;
-        line.append(name+': ',badge);
-        const {passedChecks,failedChecks}=item;
-        if(Number.isInteger(passedChecks)&&Number.isInteger(failedChecks)&&passedChecks+failedChecks>0){
-          const counts=document.createElement('span');counts.className='aimt-chat-check-count';
-          const parts=[];
-          if(passedChecks)parts.push(passedChecks+' passed');
-          if(failedChecks)parts.push(failedChecks+' failed');
-          counts.textContent=' · '+parts.join(', ');line.append(counts);
-        }
-        if(verdict!=='FAIL'&&verdict!=='MIXED')return line;
-        const scenarios=item.failureScenarios?.length?item.failureScenarios:[{label:'Scenario unavailable',issues:item.failureIssues}];
-        let container=line;
-        for(const [index,scenario] of scenarios.entries()){
-          if(index===2){
-            const more=document.createElement('details'),summary=document.createElement('summary');
-            const remaining=scenarios.length-index;
-            summary.textContent=remaining+' more failed scenario'+(remaining===1?'':'s');
-            more.append(summary);line.append(more);container=more;
-          }
-          const detail=document.createElement('div');detail.className='aimt-chat-failed-scenario';
-          detail.append('Failed: '+scenario.label);
-          if(scenario.issues?.length){
-            const tickets=document.createElement('span');renderTicketText(tickets,scenario.issues.join(', '));
-            detail.append(' · ',tickets);
-          }else{detail.append(' (no linked issue)');}
-          if(scenarios.length>1&&Number.isInteger(scenario.failedChecks)){
-            detail.append(' · '+scenario.failedChecks+' failed check'+(scenario.failedChecks===1?'':'s'));
-          }
-          container.append(detail);
-        }
-        return line;
-      }
-      function addReleaseBreakdown(message,groups){
-        if(!Array.isArray(groups)||!groups.length)return;
-        const outcomes=new Set(groups.flatMap(group=>Object.keys(group.statuses)));
-        const order=['Passed','Failed','Blocked','Defect','Cancelled','NotApplicable','Pending','Not Started'];
-        const statuses=[...order.filter(status=>outcomes.has(status)),...[...outcomes].filter(status=>!order.includes(status)).sort()];
-        const table=document.createElement('table');table.className='aimt-chat-release-table';
-        const caption=document.createElement('caption');caption.textContent='Results by space, project and release';
-        const head=document.createElement('thead'),header=document.createElement('tr');
-        for(const title of ['Space','Project','Release','Records',...statuses,'ATM plans','Issues','AIM-T category coverage']){
-          const th=document.createElement('th');th.setAttribute('scope','col');
-          th.textContent=title==='NotApplicable'?'Not applicable':title;
-          if(title==='AIM-T category coverage'){
-            const units=document.createElement('small');units.className='aimt-chat-category-units';
-            units.textContent='Counts show passed and failed checks.';th.append(units);
-          }
-          header.append(th);
-        }
-        head.append(header);
-        const body=document.createElement('tbody');
-        for(const group of groups){
-          const row=document.createElement('tr');
-          for(const value of [group.spaceId,group.project,group.release,group.resultCount,...statuses.map(status=>group.statuses[status]??0)]){
-            const cell=document.createElement('td');cell.textContent=String(value);row.append(cell);
-          }
-          const planCell=document.createElement('td');
-          if(group.plans?.length){
-            const list=document.createElement('ul');list.className='aimt-chat-release-plans';
-            for(const plan of group.plans){
-              const label='Plan '+plan.id;
-              const link=recordLink([label,plan.name].filter(Boolean).join(' · '),plan.url);
-              link.setAttribute('aria-label',[label,'Space '+group.spaceId,group.project,group.release,plan.name].filter(Boolean).join(' · '));
-              const item=document.createElement('li');item.append(link);list.append(item);
-            }
-            planCell.append(list);
-          }else{planCell.textContent='—';}
-          const issueCell=document.createElement('td');issueCell.className='aimt-chat-release-issues';
-          if(group.issues?.length)renderTicketText(issueCell,group.issues.join('\n'));
-          else issueCell.textContent=Array.isArray(group.issues)?'None linked':'—';
-          const coverageCell=document.createElement('td');
-          if(Array.isArray(group.categoryCoverage)){
-            const list=document.createElement('ul');list.className='aimt-chat-category-outcomes';
-            for(const item of group.categoryCoverage){
-              list.append(categoryOutcome(item,group.coverageTools));
-            }
-            coverageCell.append(list);
-            if(group.uncategorizedCases){const note=document.createElement('small');note.textContent='Cases without a category: '+group.uncategorizedCases;coverageCell.append(note);}
-          }else{coverageCell.textContent='—';}
-          row.append(planCell,issueCell,coverageCell);
-          body.append(row);
-        }
-        table.append(caption,head,body);
-        const scroll=document.createElement('div');scroll.className='aimt-chat-table-scroll';scroll.append(table);message.append(scroll);
-      }
       function addAnswerDetails(message,data,question){
         addReleaseBreakdown(message,data.releaseBreakdown);
         addResultDetails(message,data,question);
@@ -424,8 +553,9 @@
         if(typeof question!=='string'||!question.trim()||question.length>2000)throw new Error('Enter a question of up to 2,000 characters.');
         inlinePending=true;
         setAiWindowState('open');
-        chatMessage('user',question);
+        const questionMessage=chatMessage('user',question).message;
         const pending=chatMessage('assistant','Looking through the ATM evidence…','thinking');
+        aiTranscript.scrollTop+=questionMessage.getBoundingClientRect().top-aiTranscript.getBoundingClientRect().top;
         aiTranscript.setAttribute('aria-busy','true');
         const controller=typeof AbortController==='function'?new AbortController():null;
         let timeout;
@@ -452,7 +582,6 @@
           const historyText=data.releaseBreakdown?.length?data.answer+'\n'+JSON.stringify(data.releaseBreakdown,(key,value)=>key==='url'?undefined:value):data.answer;
           aiHistory.push({role:'user',content:question},{role:'assistant',content:historyText.slice(0,12000)});
           if(aiHistory.length>6)aiHistory.splice(0,aiHistory.length-6);
-          scrollChat();
           return data;
         }catch(caught){
           const error=caught&&typeof caught==='object'&&typeof caught.message==='string'?caught:new Error('The AI service could not answer this question. Please try again.');
@@ -460,7 +589,6 @@
           pending.message.setAttribute('aria-label','Assistant error');
           if(!error.handledInline)pending.text.textContent=error.message||'The AI service could not answer this question. Please try again.';
           error.handledInline=true;
-          scrollChat();
           throw error;
         }finally{
           if(timeout!==undefined)window.clearTimeout(timeout);

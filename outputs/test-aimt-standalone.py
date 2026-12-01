@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 from html.parser import HTMLParser
+from urllib.parse import unquote
 
 root = pathlib.Path(__file__).parent
 page = (root/'SRDC-AIMT-Coverage.html').read_text(encoding='utf-8')
@@ -49,6 +50,29 @@ assert set(parsed.links)<=set(parsed.ids), 'Broken section navigation'
 assert set(parsed.references)<=set(parsed.ids), 'Broken form or ARIA reference'
 assert not parsed.script_resources and not parsed.resources, 'Page requires an external resource'
 assert fragment in page, 'Fragment was changed by the standalone builder'
+
+def verify_project_summary(document, results):
+    summary=json.loads(re.search(r'<script id="aimt-project-summary-data" type="application/json">(.*?)</script>',document,re.S)[1])
+    grouped=collections.defaultdict(list)
+    for row in results:
+        key=(row.get('spaceId') or 9,row.get('project') or 'Unspecified',row.get('release') or 'Unspecified')
+        grouped[key].append(row)
+    by_key={(group['spaceId'],group['project'],group['release']):group for group in summary}
+    assert len(by_key)==len(summary) and by_key.keys()==grouped.keys()
+    for key,rows in grouped.items():
+        group=by_key[key]
+        assert group['resultCount']==len(rows)
+        assert group['statuses']==dict(collections.Counter(row.get('status') or 'Unknown' for row in rows))
+        plans=group['plans']
+        expected_ids={row['planId'] for row in rows if type(row.get('planId')) is int and row['planId']>0}
+        assert sorted(plan['id'] for plan in plans)==sorted(expected_ids)
+        for plan in plans:
+            assert unquote(plan['url'])==f"https://atm/atm/#/Spaces/{key[0]}/CoverageMapTestPlan/browse/(list:folder//detail:testPlan|{plan['id']}|Manual)"
+    return by_key
+
+verify_project_summary(page,source_results)
+assert page.index('id="overview"')<page.index('id="aimt-project-summary"')<page.index('id="explorer-workspace"')
+assert 'hidden' not in parsed.elements['aimt-project-summary']['attributes']
 assert '<details id="original-plan-details">' in page
 for expected in [format(value,',') for value in expected_counts.values()]+['29 Passed','11 Blocked','5 Failed','ORIGINAL REVIEW']:
     assert expected in page, expected
@@ -118,14 +142,14 @@ def verify_dynamic_staged_build():
     with tempfile.TemporaryDirectory(prefix='.aimt-builder-test-',dir=root) as folder:
         stage=pathlib.Path(folder).resolve()
         assert stage.is_relative_to(root.resolve())
-        for pattern in ['build-aimt-*.py','aimt_categories.py','*.template.html','*.css','*.js']:
+        for pattern in ['build-aimt-*.py','aimt_categories.py','aimt_release_summary.py','*.template.html','*.css','*.js']:
             for source in root.glob(pattern):
                 if source.is_file():
                     shutil.copy2(source,stage/source.name)
         def write_data(results,definitions):
             (stage/'aimt-space9-execution-results-data.json').write_text(json.dumps(results),encoding='utf-8')
             (stage/'aimt-test-cases-filter-data.json').write_text(json.dumps(definitions),encoding='utf-8')
-            meta={'schemaVersion':1,'spaceId':9,'refreshedAt':'2026-11-26T09:30:00+08:00','resultCount':len(results),'definitionVersionCount':len(definitions),'caseCount':len({r['id'] for r in definitions}),'planCount':len({r['planId'] for r in results if r.get('planId') not in (None,'')}),'namedProjectCount':len({r['project'] for r in results if r.get('project') and r['project']!='Unspecified'}),'unspecifiedProjectRecords':sum(not r.get('project') or r['project']=='Unspecified' for r in results),'statuses':dict(collections.Counter(r.get('status') or 'Unknown' for r in results)),'queries':[]}
+            meta={'schemaVersion':1,'spaceId':9,'refreshedAt':'2026-11-26T09:30:00+08:00','resultCount':len(results),'definitionVersionCount':len(definitions),'caseCount':len({r['id'] for r in definitions}),'planCount':len({(r.get('spaceId',9),r['planId']) for r in results if r.get('planId') not in (None,'')}),'namedProjectCount':len({r['project'] for r in results if r.get('project') and r['project']!='Unspecified'}),'unspecifiedProjectRecords':sum(not r.get('project') or r['project']=='Unspecified' for r in results),'statuses':dict(collections.Counter(r.get('status') or 'Unknown' for r in results)),'queries':[]}
             (stage/'aimt-refresh-metadata.json').write_text(json.dumps(meta),encoding='utf-8')
             return meta
         def build_bundle():
@@ -134,10 +158,33 @@ def verify_dynamic_staged_build():
                 completed=subprocess.run([sys.executable,str(stage/command[0]),*command[1:]],cwd=stage,capture_output=True,text=True)
                 assert completed.returncode==0,completed.stdout+completed.stderr
             return (stage/'SRDC-AIMT-Coverage.html').read_text(encoding='utf-8')
-        changed_results=source_results[:3]
-        changed_definitions=source_definitions[:2]
+        # Repeat a plan number across spaces and include HTML-sensitive snapshot text.
+        sample={'caseId':9001,'project':'Example </script>','release':'PI1000','name':'AIM-T Discover',
+                'planId':12,'planName':'Commercial','spaceId':9,'status':'Passed','defects':[]}
+        changed_results=[{**sample,'id':1},
+                         {**sample,'id':2,'status':'Failed','defects':['PLAT-101','PLAT-101']},
+                         {**sample,'id':3,'spaceId':203,'defects':['PLAT-102']}]
+        changed_definitions=[
+            {**source_definitions[0],'id':701,'v':1,'r':0,'name':'Ownership <check>',
+             'stepReview':{'source':'definition','stepCount':3,'provisioningSteps':[2,2],
+                           'unownSteps':[3],'matches':{},'tools':{}}},
+            {**source_definitions[1],'id':702,'v':0,'r':1,'name':'Legacy review',
+             'stepReview':{'source':'definition','stepCount':3,'provisioningSteps':[1],'matches':{},'tools':{}}},
+        ]
         meta=write_data(changed_results,changed_definitions)
         fresh=build_bundle()
+        groups=verify_project_summary(fresh,changed_results)
+        catalogue=re.search(r'<section class="ownership-catalogue".*?</section>',fresh,re.S)[0]
+        assert '1 of 2 case versions reviewed' in catalogue and catalogue.count('<details>')==2
+        assert catalogue.count('<a href="https://atm/atm/#/TestCases/701?V=1&amp;R=0"')==2
+        assert 'Ownership &lt;check&gt;' in catalogue and 'Legacy review' not in catalogue
+        assert 'Provisioning · 1 matching case version' in catalogue and 'v1 r0 · Step 2</li>' in catalogue
+        assert 'Unown · 1 matching case version' in catalogue and 'v1 r0 · Step 3</li>' in catalogue
+        group=groups[9,sample['project'],'PI1000']
+        assert group['issues']==['PLAT-101'] and groups[203,sample['project'],'PI1000']['issues']==['PLAT-102']
+        discover=next(item for item in group['categoryCoverage'] if item['category']=='Discover')
+        assert (discover['verdict'],discover['passedChecks'],discover['failedChecks'])==('MIXED',1,1)
+        assert discover['failureScenarios'][0]['issues']==['PLAT-101']
         embedded=json.loads(re.search(r'<script id="aimt-refresh-metadata-9" type="application/json">(.*?)</script>',fresh,re.S)[1])
         assert embedded['resultCount']==len(changed_results)
         assert embedded['definitionVersionCount']==len(changed_definitions)
@@ -154,6 +201,9 @@ def verify_dynamic_staged_build():
         assert (stage/'SRDC-AIMT-Coverage.html').read_bytes()==last_good
         write_data([],[])
         empty=build_bundle()
+        assert verify_project_summary(empty,[])=={}
+        assert '0 of 0 case versions reviewed' in empty
+        assert empty.count('This snapshot has no reviewed case versions for this function.')==2
         empty_metadata=json.loads(re.search(r'<script id="aimt-refresh-metadata-9" type="application/json">(.*?)</script>',empty,re.S)[1])
         assert empty_metadata['resultCount']==0 and empty_metadata['definitionVersionCount']==0
         assert 'contains 0 result records plus 0 case-definition version rows' in empty

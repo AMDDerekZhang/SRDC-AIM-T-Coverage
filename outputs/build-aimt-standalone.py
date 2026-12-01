@@ -5,6 +5,50 @@ import json
 import pathlib
 import re
 
+from aimt_categories import annotate_row
+from aimt_release_summary import release_breakdown, release_groups
+
+
+def ownership_catalogue(definitions):
+    reviewed = []
+    for row in definitions:
+        review = row.get('stepReview') or {}
+        if (review.get('source') == 'definition'
+                and all(type(row.get(key)) is int and row[key] >= 0 for key in ('id', 'v', 'r'))
+                and type(review.get('stepCount')) is int
+                and all(isinstance(review.get(key), list) for key in ('provisioningSteps', 'unownSteps'))):
+            reviewed.append((row, review))
+    reviewed.sort(key=lambda item: ((item[0].get('name') or '').casefold(), item[0]['id'], item[0]['v'], item[0]['r']))
+    result = ['<section class="ownership-catalogue" aria-labelledby="ownership-catalogue-heading">',
+              '<h3 id="ownership-catalogue-heading">Catalogue evidence</h3>']
+    result.append(f'<p>Across all projects and releases · {len(reviewed):,} of {len(definitions):,} '
+                  'case versions reviewed for Provisioning and Unown.</p>')
+    for category, field in [('Provisioning', 'provisioningSteps'), ('Unown', 'unownSteps')]:
+        items = []
+        for row, review in reviewed:
+            positions = sorted({pos for pos in review[field] if type(pos) is int and 1 <= pos <= review['stepCount']})
+            if not positions:
+                continue
+            case_id, version, revision = row['id'], row['v'], row['r']
+            url = f'https://atm/atm/#/TestCases/{case_id}?V={version}&amp;R={revision}'
+            name = html.escape(row.get('name') or f'Case {case_id}')
+            steps = ('Step ' if len(positions) == 1 else 'Steps ') + ', '.join(map(str, positions))
+            items.append(f'<li><a href="{url}" target="_blank" rel="noopener noreferrer">{name}</a>'
+                         f' · Case {case_id}, v{version} r{revision} · {steps}</li>')
+        label = category
+        if reviewed:
+            label += f' · {len(items):,} matching case version' + ('' if len(items) == 1 else 's')
+        result.append('<details><summary>' + label + '</summary>')
+        if items:
+            result.append('<ul>' + ''.join(items) + '</ul>')
+        elif reviewed:
+            result.append('<p>No matching steps in the reviewed case versions.</p>')
+        else:
+            result.append('<p>This snapshot has no reviewed case versions for this function.</p>')
+        result.append('</details>')
+    return ''.join(result) + '</section>'
+
+
 root=pathlib.Path(__file__).resolve().parent
 fragment_path=root/'aimt-space9-ai-explorer.fragment.html'
 if not fragment_path.exists():
@@ -59,6 +103,7 @@ values={
     '__VERSION_COUNT__':format(counts['definitionVersionCount'],','),
     '__EXCEPTION_COUNT__':format(sum(status[name] for name in ['Failed','Blocked','Defect']),','),
     '__OUTCOME_BUTTONS__':''.join(outcomes),
+    '__OWNERSHIP_CATALOGUE__':ownership_catalogue(definitions),
     '__SNAPSHOT_DATE__':str(snapshot_date.day)+' '+snapshot_date.strftime('%b %Y'),
     '__SNAPSHOT_LONG_DATE__':str(snapshot_date.day)+' '+snapshot_date.strftime('%B %Y'),
 }
@@ -66,11 +111,13 @@ page=(root/'aimt-dashboard-shell.template.html').read_text(encoding='utf-8')
 for marker,value in values.items():
     assert marker in page,marker
     page=page.replace(marker,value)
-encoded_metadata=json.dumps(public_metadata,ensure_ascii=False,separators=(',',':')).replace('<','\\u003c')
-metadata_script='<script id="aimt-refresh-metadata-9" type="application/json">'+encoded_metadata+'</script>'
-if 'id="aimt-refresh-metadata-9"' in page:
-    raise SystemExit('The shell must not duplicate the builder-owned refresh metadata script.')
-page=page.replace('</head>',metadata_script+'\n</head>',1)
+summary_rows=[annotate_row(row) for row in results]
+summary=release_breakdown(release_groups(summary_rows,include_provisioning=True),summary_rows)
+for script_id,payload in [('aimt-refresh-metadata-9',public_metadata),('aimt-project-summary-data',summary)]:
+    if f'id="{script_id}"' in page:
+        raise SystemExit(f'The shell must not duplicate the builder-owned {script_id} script.')
+    encoded=json.dumps(payload,ensure_ascii=False,separators=(',',':')).replace('<','\\u003c')
+    page=page.replace('</head>',f'<script id="{script_id}" type="application/json">{encoded}</script>\n</head>',1)
 assert all(marker not in page for marker in values)
 assert '\ufffd' not in page
 output=root/'SRDC-AIMT-Coverage.html'

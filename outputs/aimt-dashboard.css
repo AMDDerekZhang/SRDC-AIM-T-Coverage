@@ -217,7 +217,7 @@ body.aimt-standalone #aimt-space9-explorer { gap:19px; }
 .aimt-chat-window { width:min(460px,calc(100vw - 32px)); }
 .aimt-chat-body { display:flex;flex-direction:column;gap:16px; }
 .aimt-chat-body[hidden] { display:none; }
-.aimt-chat-transcript { display:flex;flex-direction:column;gap:12px;max-height:min(42vh,360px);min-height:72px;overflow-y:auto;overscroll-behavior:contain;padding:1px 4px 2px 1px;scrollbar-gutter:stable; }
+.aimt-chat-transcript { display:flex;flex-direction:column;gap:12px;max-height:min(42vh,360px);min-height:72px;overflow-y:auto;overflow-anchor:none;overscroll-behavior:contain;padding:1px 4px 2px 1px;scrollbar-gutter:stable; }
 .aimt-chat-transcript:focus-visible { outline:2px solid #6882a8;outline-offset:3px;border-radius:6px; }
 .aimt-chat-welcome { color:#5a6b83;font-size:14px;line-height:1.6;margin:0;padding:13px 14px;background:#f3f6fa;border:1px solid #e2e8f1;border-radius:10px; }
 .aimt-chat-message { padding:12px 14px;border-radius:11px;background:#f0f4f9;color:#25364e;border:1px solid #e1e8f1;max-width:100%;min-width:0; }
@@ -302,6 +302,41 @@ body.aimt-standalone #aimt-space9-explorer { gap:19px; }
 .aimt-chat-release-plans { list-style:none;margin:0;padding:0;min-width:12em;white-space:normal;overflow-wrap:anywhere; }
 .aimt-chat-release-plans li+li { margin-top:4px; }
 .aimt-chat-release-plans a { color:#234f8b;text-decoration:underline;text-underline-offset:2px; }
+.project-summary { margin-top:16px;min-width:0;background:var(--card);border:1px solid var(--border);border-radius:10px; }
+.project-summary-header,.project-summary-footer { display:flex;align-items:center;justify-content:space-between;gap:12px 24px;flex-wrap:wrap;padding:16px 20px; }
+.project-summary-header h2 { margin:0;font-size:18px;line-height:1.35; }
+.project-summary-header label { display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap;color:#4b607d;font-size:13px;font-weight:600; }
+.project-summary-header input { padding:7px 10px;border:1px solid var(--input);border-radius:6px;min-width:0;max-width:100%;font-size:14px;font-weight:400; }
+.project-summary-scroll { max-height:70vh;overflow:auto; }
+.project-coverage-table { width:100%;min-width:640px;table-layout:fixed;border-spacing:0;font-size:14px;line-height:1.5;color:var(--foreground); }
+.project-coverage-table :is(th,td) { text-align:left;vertical-align:top;padding:10px 14px;border-right:1px solid var(--border);border-bottom:1px solid var(--border);overflow-wrap:anywhere; }
+.project-coverage-table thead th { position:sticky;top:0;z-index:1;background:#09699e;color:white;font-weight:650; }
+.project-coverage-table thead th:nth-child(1) { width:19%; }
+.project-coverage-table thead th:nth-child(2) { width:20%; }
+.project-coverage-table thead th:nth-child(3) { width:42%; }
+.project-coverage-table tr>:last-child { border-right:0; }
+.project-coverage-table th[scope=rowgroup] { background:#f5f8fc;color:#233954;font-weight:650; }
+.project-coverage-table th[scope=rowgroup] span { position:sticky;top:3.75em;display:block; }
+.project-coverage-table th[scope=row] { font-weight:600; }
+.project-coverage-table small { display:block;color:#586c88;font-size:12px;font-weight:400; }
+.project-coverage-table th details { margin-top:5px;font-size:13px;font-weight:400; }
+.project-coverage-table th details p { margin:4px 0; }
+.project-coverage-table .aimt-chat-release-plans,.project-coverage-table .aimt-chat-category-outcomes { min-width:0;max-width:none; }
+.project-coverage-issues { white-space:pre-line; }
+.project-summary details>summary { cursor:pointer;color:#234f8b; }
+.project-summary details[open]>summary { margin-bottom:6px; }
+.project-summary-footer { padding-block:10px;border-top:1px solid var(--border);font-size:13px;color:#4b607d; }
+.project-summary-footer .btn { min-height:32px;padding:4px 12px; }
+.ownership-catalogue { padding:12px 20px;border-top:1px solid var(--border);font-size:13px; }
+.ownership-catalogue h3 { margin:0;font-size:14px; }
+.ownership-catalogue p { margin:4px 0 8px;color:#4b607d; }
+.ownership-catalogue details+details { margin-top:5px; }
+.ownership-catalogue ul { margin:4px 0 10px;padding-left:22px;max-height:22rem;overflow:auto; }
+.ownership-catalogue li { margin:4px 0;overflow-wrap:anywhere; }
+@media (max-width:600px) {
+  .project-summary-header,.project-summary-footer { padding-inline:14px; }
+  .project-summary-header label,.project-summary-header input { width:100%; }
+}
 .aimt-chat-result-table.has-hardware { min-width:445px; }
 .aimt-chat-result-table.has-hardware th:first-child { width:auto; }
 .aimt-chat-result-table .aimt-chat-case-cell { min-width:170px; }

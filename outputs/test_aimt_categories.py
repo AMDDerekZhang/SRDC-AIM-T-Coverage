@@ -2,10 +2,77 @@ import json
 from pathlib import Path
 import unittest
 
-from aimt_categories import CATEGORY_NAMES, REVIEW_CATEGORY, annotate_row, category_coverage, classify_case, review_steps
+from aimt_categories import CATEGORY_NAMES, REVIEW_CATEGORY, annotate_row, category_coverage, classify_case, overview_unown, review_steps
+from aimt_release_summary import release_groups
 
 
 class CategoryAnalysisTests(unittest.TestCase):
+    def test_overview_provisioning_uses_only_observed_steps(self):
+        steps = [
+            {"Name": "Prerequisite: provision the target", "Status": "Failed", "Defects": "PLAT-1"},
+            {"Name": "Discover the provisioned target", "Status": "Failed", "Defects": "PLAT-2"},
+            {"Name": "Create the provisioning package", "Status": "Passed"},
+            {"Name": "Apply the provisioning package", "Status": "Failed", "Defects": "PLAT-3"},
+        ]
+        row = annotate_row({"id": 1, "caseId": 11, "name": "AIM-T Discover", "status": "Failed",
+                            "defects": ["PLAT-1", "PLAT-2", "PLAT-3"], "stepReview": review_steps(steps, "result")})
+        self.assertEqual(row["stepReview"]["provisioningSteps"], [3, 4])
+        self.assertNotIn("overviewProvisioning", release_groups([row])[0])
+        outcome = release_groups([row], include_provisioning=True)[0]["overviewProvisioning"]
+        self.assertEqual((outcome["verdict"], outcome["passedChecks"], outcome["failedChecks"]), ("MIXED", 1, 1))
+        self.assertEqual(outcome["failureIssues"], ["PLAT-3"])
+        self.assertFalse(outcome["partialAssessment"])
+
+    def test_overview_provisioning_distinguishes_unassessed_and_reviewed_rows(self):
+        row = annotate_row({"id": 1, "caseId": 11, "name": "AIM-T Provisioning and Discovery", "status": "Passed"})
+        def result():
+            return release_groups([row], include_provisioning=True)[0]["overviewProvisioning"]
+        self.assertEqual(result()["verdict"], "NOT ASSESSED")
+        row["stepReview"] = review_steps([{"Name": "Discover target", "Status": "Passed"}], "result")
+        self.assertEqual(result()["verdict"], "NO RESULT")
+        row["stepReview"] = review_steps([{"Name": "Apply the provisioning package"}], "definition")
+        self.assertEqual(result()["verdict"], "NOT ASSESSED")
+        row["stepReview"] = {"source": "result", "stepCount": 2, "outcomes": ["Failed", "Passed"],
+                             "stepScenarios": {"1": "Create the provisioning package"}, "stepIssues": {"1": ["PLAT-9"]}}
+        outcome = result()
+        self.assertEqual((outcome["verdict"], outcome["failureIssues"], outcome["partialAssessment"]), ("FAIL", ["PLAT-9"], True))
+
+    def test_ownership_steps_match_atm_actions_and_keep_issue_scope(self):
+        steps = [
+            {"Description": "Prerequisite1 - Create the provisioning package",
+             "Expectation": "Create the provisioning package successfully on host.", "Status": "Passed"},
+            {"Description": "Prerequisite2 - Target system set up. Type AIM-TProvisioningApp.exe -i XXXX_oMt",
+             "Expectation": "Set up the target system environment for AIM-T without any error.", "Status": "Passed"},
+            {"Expectation": "The AMS installation and provision operation can be performed successfully.", "Status": "Passed"},
+            {"Description": "Use default type provision package with KVM consent enabled", "Status": "Failed"},
+            {"Description": "Change the Unprovision option in BIOS from disable to Enable, save and exit.",
+             "Expectation": "This should clear the provisioning data.", "Status": "Failed", "Defects": "PLAT-12"},
+            {"Name": "Unown the device", "Status": "Passed"},
+            {"Expectation": "MPM should not boot when target is unprovisioned.", "Status": "Passed"},
+            {"Description": "Run discovery on the unowned target", "Status": "Failed"},
+        ]
+        review = review_steps(steps, "result")
+        self.assertEqual(review["provisioningSteps"], [1, 2, 3])
+        self.assertEqual(review["unownSteps"], [5, 6])
+        row = {"id": 1, "caseId": 5, "stepReview": review, "defects": ["PLAT-99"]}
+        unown = overview_unown([row])
+        self.assertEqual((unown["verdict"], unown["passedChecks"], unown["failedChecks"]), ("MIXED", 1, 1))
+        self.assertEqual(unown["failureIssues"], ["PLAT-12"])
+        self.assertEqual(unown["plannedCaseCount"], 0)
+
+    def test_definition_only_ownership_steps_and_legacy_reviews(self):
+        defined = review_steps([{"Name": "Unown", "Status": "Passed"}], "definition")
+        planned = {"caseId": 1, "stepReview": defined}
+        result = overview_unown([planned, planned])
+        self.assertEqual((result["verdict"], result["passedChecks"], result["plannedCaseCount"]), ("NOT ASSESSED", 0, 1))
+        executed = {"caseId": 1, "stepReview": review_steps([{"Name": "Unown", "Status": "Passed"}], "result")}
+        self.assertEqual(overview_unown([planned, executed])["plannedCaseCount"], 0)
+        legacy = {"caseId": 1, "stepReview": {"source": "result", "provisioningSteps": [1],
+                  "stepCount": 1, "outcomes": ["Failed"]}}
+        row = annotate_row(dict(legacy, id=1, name="AIM-T Setup"))
+        self.assertEqual(release_groups([row], include_provisioning=True)[0]["overviewProvisioning"]["failedChecks"], 0)
+        self.assertEqual(overview_unown([row])["failedChecks"], 0)
+
     def categories(self, name, **extra):
         return classify_case({"name": name, **extra})["categories"]
 

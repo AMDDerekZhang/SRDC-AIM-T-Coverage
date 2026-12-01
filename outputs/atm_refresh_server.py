@@ -690,7 +690,7 @@ def save_snapshot(output_dir, results, definitions, metadata, snapshot_lock, pro
     # tempfile owns this explicitly scoped directory; no recursive cleanup of caller paths.
     with tempfile.TemporaryDirectory(prefix=".aimt-refresh-", dir=output_dir) as temporary:
         stage = Path(temporary).resolve()
-        for pattern in ("build-aimt-*.py", "aimt_categories.py", "*.template.html", "*.css", "*.js"):
+        for pattern in ("build-aimt-*.py", "aimt_categories.py", "aimt_release_summary.py", "*.template.html", "*.css", "*.js"):
             for source in output_dir.glob(pattern):
                 if source.is_file():
                     shutil.copy2(source, stage / source.name)
