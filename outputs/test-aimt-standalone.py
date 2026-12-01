@@ -71,7 +71,7 @@ def verify_project_summary(document, results):
     return by_key
 
 verify_project_summary(page,source_results)
-assert page.index('id="overview"')<page.index('id="aimt-project-summary"')<page.index('id="explorer-workspace"')
+assert page.index('id="page-title"') < page.index('id="aimt-project-summary"') < page.index('class="metric-grid"') < page.index('id="outcomes-heading"') < page.index('id="explorer-workspace"')
 assert 'hidden' not in parsed.elements['aimt-project-summary']['attributes']
 assert '<details id="original-plan-details">' in page
 for expected in [format(value,',') for value in expected_counts.values()]+['29 Passed','11 Blocked','5 Failed','ORIGINAL REVIEW']:

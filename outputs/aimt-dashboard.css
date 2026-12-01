@@ -302,7 +302,7 @@ body.aimt-standalone #aimt-space9-explorer { gap:19px; }
 .aimt-chat-release-plans { list-style:none;margin:0;padding:0;min-width:12em;white-space:normal;overflow-wrap:anywhere; }
 .aimt-chat-release-plans li+li { margin-top:4px; }
 .aimt-chat-release-plans a { color:#234f8b;text-decoration:underline;text-underline-offset:2px; }
-.project-summary { margin-top:16px;min-width:0;background:var(--card);border:1px solid var(--border);border-radius:10px; }
+.project-summary { margin-bottom:16px;min-width:0;background:var(--card);border:1px solid var(--border);border-radius:10px; }
 .project-summary-header,.project-summary-footer { display:flex;align-items:center;justify-content:space-between;gap:12px 24px;flex-wrap:wrap;padding:16px 20px; }
 .project-summary-header h2 { margin:0;font-size:18px;line-height:1.35; }
 .project-summary-header label { display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap;color:#4b607d;font-size:13px;font-weight:600; }

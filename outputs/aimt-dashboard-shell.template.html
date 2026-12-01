@@ -22,13 +22,6 @@
     <main class="dashboard-main">
       <section class="overview" id="overview" aria-labelledby="page-title">
         <div class="page-heading"><div><p class="eyebrow">AIM-T VALIDATION</p><h1 id="page-title">Coverage explorer</h1><p class="page-description">Find test evidence across every project in ATM Spaces 9 and 203.</p></div><div class="snapshot"><span>SNAPSHOT</span><strong>__SNAPSHOT_DATE__</strong><small>All projects · All releases</small></div></div>
-        <div class="metric-grid">
-          <article class="metric-card"><span class="metric-label">Result records</span><strong>__RESULT_COUNT__</strong><span class="metric-description">Across __PLAN_COUNT__ test plans</span></article>
-          <article class="metric-card"><span class="metric-label">Named project labels</span><strong>__PROJECT_COUNT__</strong><span class="metric-description">Plus __UNSPECIFIED_COUNT__ records without a project</span></article>
-          <article class="metric-card"><span class="metric-label">Test cases</span><strong>__CASE_COUNT__</strong><span class="metric-description">__VERSION_COUNT__ versions in the case catalog</span></article>
-          <article class="metric-card metric-attention"><span class="metric-label">Failed · Blocked · Defect</span><strong>__EXCEPTION_COUNT__</strong><span class="metric-description">Historical result records</span></article>
-        </div>
-        <section class="outcomes-panel" aria-labelledby="outcomes-heading"><div class="outcomes-header"><h2 id="outcomes-heading">Result snapshot</h2><p>Historical records, including Source plans</p></div><div class="outcome-list">__OUTCOME_BUTTONS__</div></section>
         <section id="aimt-project-summary" class="project-summary" aria-labelledby="aimt-project-summary-title">
           <header class="project-summary-header">
             <h2 id="aimt-project-summary-title">Project summary</h2>
@@ -46,6 +39,13 @@
           </div>
           __OWNERSHIP_CATALOGUE__
         </section>
+        <div class="metric-grid">
+          <article class="metric-card"><span class="metric-label">Result records</span><strong>__RESULT_COUNT__</strong><span class="metric-description">Across __PLAN_COUNT__ test plans</span></article>
+          <article class="metric-card"><span class="metric-label">Named project labels</span><strong>__PROJECT_COUNT__</strong><span class="metric-description">Plus __UNSPECIFIED_COUNT__ records without a project</span></article>
+          <article class="metric-card"><span class="metric-label">Test cases</span><strong>__CASE_COUNT__</strong><span class="metric-description">__VERSION_COUNT__ versions in the case catalog</span></article>
+          <article class="metric-card metric-attention"><span class="metric-label">Failed · Blocked · Defect</span><strong>__EXCEPTION_COUNT__</strong><span class="metric-description">Historical result records</span></article>
+        </div>
+        <section class="outcomes-panel" aria-labelledby="outcomes-heading"><div class="outcomes-header"><h2 id="outcomes-heading">Result snapshot</h2><p>Historical records, including Source plans</p></div><div class="outcome-list">__OUTCOME_BUTTONS__</div></section>
       </section>
       <section class="explorer-workspace" id="explorer-workspace" aria-label="Search and explore test evidence">
         __EXPLORER_FRAGMENT__
